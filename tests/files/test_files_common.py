@@ -3,6 +3,7 @@ import contextlib
 import io
 import os
 import signal
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -80,6 +81,20 @@ class StoppingTest(ScriptTest):
             run(lambda: None)
         self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
         self.assertEqual(signal.getsignal(signal.SIGTERM), files_common.interrupt)
+
+
+class SayTest(ScriptTest):
+    def test_exits_cleanly_if_nobody_reads_the_output(self):
+        # Without a new place for the output, Python 3.8 fails to write it at exit, with status 120. Newer ones may not.
+        reader, writer = os.pipe()
+        os.close(reader)
+        folder = os.path.dirname(files_common.__file__)
+        code = f"import sys; sys.path.insert(0, {folder!r}); from files_common import say; say('a'); say('b')"
+        try:
+            result = subprocess.run([sys.executable, "-c", code], stdout=writer, stderr=subprocess.PIPE)
+        finally:
+            os.close(writer)
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
 
 
 if __name__ == "__main__":
