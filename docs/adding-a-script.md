@@ -34,4 +34,4 @@ When you change a script, change its page too.
 python3 -m unittest discover
 ```
 
-The video tests are skipped if ffmpeg isn't installed.
+The video tests are skipped if ffmpeg isn't installed. [Testing](testing.md) says where new tests go and what GitHub checks.

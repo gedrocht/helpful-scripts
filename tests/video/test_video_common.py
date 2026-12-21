@@ -1,0 +1,220 @@
+import argparse
+import contextlib
+import io
+import unittest
+from fractions import Fraction
+from pathlib import Path
+from unittest import mock
+
+from tests.helpers import ScriptTest
+from tests.video.media import VideoScriptTest, ffmpeg
+
+import video_common
+from video_common import (Media, VideoError, audio_codec, check_length, choose_output, clock, h264, number, require,
+                          run, run_each, safe_output, subtitle_options, timestamp, track_names)
+
+
+def media(path="a.mkv", duration=10, video=None, audio=(), subtitles=()):
+    """What ffprobe would have said about a file, without the file."""
+    made = Media.__new__(Media)
+    made.path, made.duration, made.video = Path(path), duration, video
+    made.audio, made.subtitles = list(audio), list(subtitles)
+    return made
+
+
+class ParsingTest(unittest.TestCase):
+    def test_timestamps(self):
+        for text, seconds in {"90": 90, "1:30": 90, "0:01:30.5": 90.5}.items():
+            self.assertEqual(timestamp(text), seconds)
+        for text in ("", "abc", "-5", "1:75", "1:2:3:4", "nan", "inf"):
+            with self.subTest(text), self.assertRaises(argparse.ArgumentTypeError):
+                timestamp(text)
+
+    def test_numbers(self):
+        self.assertEqual(number(1, 5, int)("5"), 5)
+        for text in ("0", "6", "2.5", "x"):
+            with self.subTest(text), self.assertRaises(argparse.ArgumentTypeError):
+                number(1, 5, int)(text)
+        with self.assertRaises(argparse.ArgumentTypeError):
+            number(1, 5)("nan")
+
+    def test_clock(self):
+        self.assertEqual([clock(0), clock(90.9), clock(3661)], ["0:00:00", "0:01:30", "1:01:01"])
+
+
+class MediaTest(unittest.TestCase):
+    def test_frame_rate(self):
+        for rates, expected in ((("30000/1001", "60/1"), Fraction(30000, 1001)),
+                                (("0/0", "25/1"), 25),  # unknown average
+                                (("0/0", "90000/1"), 30),  # nonsense, so a usual rate instead
+                                (("x", "1000/1"), 30)):
+            with self.subTest(rates):
+                video = dict(zip(("avg_frame_rate", "r_frame_rate"), rates))
+                self.assertEqual(media(video=video).fps(), expected)
+
+    def test_display_size(self):
+        for extra, expected in (({}, (720, 480)),
+                                ({"sample_aspect_ratio": "2:1"}, (1440, 480)),
+                                ({"sample_aspect_ratio": "0:1"}, (720, 480)),
+                                ({"sample_aspect_ratio": "1:0"}, (720, 480)),
+                                ({"tags": {"rotate": "90"}}, (480, 720)),
+                                ({"tags": {"rotate": "180"}}, (720, 480)),
+                                ({"side_data_list": [{"rotation": -90}]}, (480, 720))):
+            with self.subTest(extra):
+                self.assertEqual(media(video={"width": 720, "height": 480, **extra}).display_size(), expected)
+
+    def test_length_of_tracks(self):
+        plain, matroska = {"duration": "4.5"}, {"tags": {"DURATION": "00:01:30.500000000"}}
+        self.assertEqual(media().length([plain]), 4.5)
+        self.assertEqual(media().length([plain, matroska]), 90.5)
+        self.assertEqual(media(duration=7).length([plain, {}]), 7)
+        self.assertIsNone(media().length([]))
+
+    def test_missing_parts(self):
+        for check in ("need_video", "need_audio"):
+            with self.subTest(check), self.assertRaises(VideoError):
+                getattr(media(), check)()
+        for duration in (None, 0):
+            with self.subTest(duration), self.assertRaises(VideoError):
+                media(duration=duration).need_duration()
+        self.assertEqual(media().need_duration(), 10)
+
+    def test_hdr_is_mentioned(self):
+        for transfer, mentioned in (("smpte2084", True), ("arib-std-b67", True), ("bt709", False)):
+            errors = io.StringIO()
+            with self.subTest(transfer), contextlib.redirect_stderr(errors):
+                media(video={"color_transfer": transfer}).warn_if_hdr()
+                self.assertEqual("HDR" in errors.getvalue(), mentioned)
+
+
+class OptionTest(unittest.TestCase):
+    def test_subtitles(self):
+        text, picture, mp4 = {"codec_name": "subrip"}, {"codec_name": "dvd_subtitle"}, {"codec_name": "mov_text"}
+        for path, tracks, kind, codec in (("a.mkv", [text], ".mkv", "copy"), ("a.mkv", [text], ".mp4", "mov_text"),
+                                          ("a.mp4", [mp4], ".mkv", "srt"), ("a.avi", [picture], ".mkv", "copy"),
+                                          ("a.mkv", [text, picture], ".mp4", None), ("a.mkv", [], ".mp4", None)):
+            with self.subTest(path=path, kind=kind, codec=codec), contextlib.redirect_stderr(io.StringIO()) as errors:
+                options = subtitle_options(media(path, subtitles=tracks), kind)
+                self.assertEqual(options[-1:], [codec] if codec else [])
+                self.assertEqual("not carried over" in errors.getvalue(), bool(tracks) and not codec)
+
+    def test_audio_codecs(self):
+        for kind, channels, expected in ((".MP3", 2, ["libmp3lame", "192k"]), (".webm", 2, ["libopus", "128k"]),
+                                         (".opus", 8, ["libopus", "510k"]), (".flac", 2, ["flac", None]),
+                                         (".wav", 2, ["pcm_s16le", None]), (".mp4", 1, ["aac", "128k"]),
+                                         (".mp4", 6, ["aac", "384k"])):
+            with self.subTest(kind=kind, channels=channels):
+                self.assertEqual(audio_codec(kind, channels), expected)
+
+    def test_track_names(self):
+        tracks = [{}, {"tags": {"language": "fre", "title": "Notes", "other": "x"}}]
+        self.assertEqual(track_names(tracks),
+                         ["-metadata:s:a:1", "language=fre", "-metadata:s:a:1", "title=Notes"])
+
+    def test_video_plays_nearly_everywhere(self):
+        self.assertEqual(h264(18)[-2:], ["-pix_fmt", "yuv420p"])
+
+
+class OutputTest(ScriptTest):
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(video_common, "WRITTEN", [])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_choose_output(self):
+        source = self.dir / "a.mov"
+        for output, expected in ((None, self.dir / "a-new.mp4"), (self.dir, self.dir / "a-new.mp4"),
+                                 (Path("b.mkv"), Path("b.mkv"))):
+            with self.subTest(output):
+                self.assertEqual(choose_output(source, output, "-new", ".mp4"), expected)
+        with self.assertRaisesRegex(VideoError, "not an existing folder"):
+            choose_output(source, self.dir / "missing", "-new", ".mp4")
+
+    def test_result_appears_only_on_success(self):
+        target = self.dir / "a.mp4"
+        with safe_output(target, [], False) as partial:
+            partial.write_text("new")
+            self.assertFalse(target.exists())
+        self.assertEqual(target.read_text(), "new")
+
+    def test_failure_leaves_the_old_result(self):
+        self.make({"a.mp4": "old"})
+        target = self.dir / "a.mp4"
+        for error in (RuntimeError, KeyboardInterrupt):
+            with self.subTest(error), self.assertRaises(error), safe_output(target, [], True) as partial:
+                partial.write_text("half")
+                raise error
+        for text in (None, ""):
+            with self.subTest(text), self.assertRaisesRegex(VideoError, "produced nothing"), \
+                    safe_output(target, [], True) as partial:
+                if text is not None:
+                    partial.write_text(text)
+        self.assertEqual(self.names(), ["a.mp4"])
+        self.assertEqual(target.read_text(), "old")
+
+    def test_refuses_unsafe_targets(self):
+        self.make({"source.mp4": "1", "done.mp4": "2", "old.mp4": "3", "folder/x": "4"})
+        video_common.WRITTEN.append(self.dir / "done.mp4")
+        for name, overwrite, message in (("source.mp4", True, "replace the original"), ("folder", True, "is a folder"),
+                                         ("done.mp4", True, "just made from another"), ("no/a.mp4", True, "folder not"),
+                                         ("old.mp4", False, "already exists")):
+            with self.subTest(name), self.assertRaisesRegex(VideoError, message), \
+                    safe_output(self.dir / name, [self.dir / "source.mp4"], overwrite):
+                self.fail("the script would have gone ahead")
+
+    def test_missing_tool_says_how_to_install_it(self):
+        with self.assertRaisesRegex(VideoError, "sudo apt install some-package"):
+            require("no-such-tool", "some-package")
+
+    def test_run_shows_known_problems_in_one_line(self):
+        for error, message in ((VideoError("too odd"), "Error: too odd"), (OSError("disk full"), "Error: disk full"),
+                               (KeyboardInterrupt(), "Stopped.")):
+            with self.subTest(message), mock.patch.object(video_common, "prepare"):
+                with self.assertRaises(SystemExit) as caught:
+                    run(mock.Mock(side_effect=error))
+                self.assertEqual(caught.exception.code, message)
+
+    def test_run_each(self):
+        args = argparse.Namespace(inputs=["a", "b", "c"], output=None)
+        action = mock.Mock(side_effect=[None, VideoError("too odd"), None])
+        with mock.patch.object(video_common, "prepare"), contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(SystemExit) as caught:
+                run_each(args, action)
+            self.assertEqual(caught.exception.code, 1)
+            self.assertEqual(action.call_count, 3)
+            self.assertEqual(errors.getvalue(), "Error: b: too odd\n")
+            with self.assertRaisesRegex(SystemExit, "Stopped"):
+                run_each(args, mock.Mock(side_effect=KeyboardInterrupt))
+            args.output = self.dir / "one.mp4"
+            with self.assertRaisesRegex(SystemExit, "must be an existing folder"):
+                run_each(args, action)
+
+
+class RealFileTest(VideoScriptTest):
+    def test_reads_a_real_file(self):
+        found = Media(self.clip)
+        self.assertEqual((found.display_size(), found.fps(), len(found.audio)), ((640, 360), 30, 1))
+        self.assertAlmostEqual(found.duration, 6, delta=0.1)
+
+    def test_cover_art_is_not_a_video(self):
+        ffmpeg("-f", "lavfi", "-i", "color=red:s=64x64", "-frames:v", 1, self.dir / "cover.png")
+        ffmpeg("-i", self.tone, "-i", self.dir / "cover.png", "-map", 0, "-map", 1, "-disposition:v", "attached_pic",
+               self.dir / "song.mp3")
+        self.assertIsNone(Media(self.dir / "song.mp3").video)
+
+    def test_refuses_what_is_not_media(self):
+        self.make({"a.mp4": "text"})
+        for name, message in (("a.mp4", "can't read"), ("missing.mp4", "not found")):
+            with self.subTest(name), self.assertRaisesRegex(VideoError, message):
+                Media(self.dir / name)
+
+    def test_check_length(self):
+        check_length(self.clip, 6)
+        check_length(self.clip, None)
+        with self.assertRaisesRegex(VideoError, "may be damaged"):
+            check_length(self.clip, 12)
+
+
+if __name__ == "__main__":
+    unittest.main()

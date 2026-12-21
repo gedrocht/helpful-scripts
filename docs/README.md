@@ -28,4 +28,5 @@ Start with [Getting started](getting-started.md) if you haven't used these scrip
 ## Changing the scripts
 
 - [Adding a script](adding-a-script.md): what a new script needs, including its documentation
+- [Testing](testing.md): how to run the tests, where new ones go, and what GitHub checks
 - [How the video scripts work](video-common.md): the shared code, and the ffmpeg 4.2 problems it works around

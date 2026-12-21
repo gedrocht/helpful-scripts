@@ -2,6 +2,10 @@
 
 Small command-line scripts for everyday file and video chores. They need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video scripts also need ffmpeg.
 
+### File scripts
+
+These are in `scripts/files/`.
+
 | Script | What it does | Changes your files? |
 | --- | --- | --- |
 | [`find_duplicates.py`](docs/files/find_duplicates.md) | Lists files with identical contents | No |
@@ -11,7 +15,7 @@ Small command-line scripts for everyday file and video chores. They need Python 
 
 ### Video scripts
 
-These need ffmpeg and Python 3.8 or newer, so they run on Ubuntu 20.04 as it comes: `sudo apt install ffmpeg`. They never change the original. The result is saved beside it, or wherever `-o` says.
+These are in `scripts/video/`. They need ffmpeg and Python 3.8 or newer, so they run on Ubuntu 20.04 as it comes: `sudo apt install ffmpeg`. They never change the original. The result is saved beside it, or wherever `-o` says.
 
 | Script | What it does |
 | --- | --- |
@@ -63,8 +67,7 @@ Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice`
 
 ## Adding a script
 
-Put it in `scripts/files/` or `scripts/video/`, with a test and a documentation page in the matching folders, and a row in the table above. The tests fail if the page is missing or leaves out an option. [Adding a script](docs/adding-a-script.md) has the details. Then run:
-
-```sh
-python3 -m unittest discover
-```
+1. Put it in the folder in `scripts/` that fits, or add a folder for a new category. Start it with a one-line description, and give it a `--help` option. A script that changes or moves files should preview by default.
+2. Put its tests in the folder with the same name in `tests/`. For `scripts/files/tidy_folder.py`, that is `tests/files/test_tidy_folder.py`.
+3. Add a page for it in the folder with the same name in `docs/`, and a row in the table above. The tests fail if the page is missing or leaves out an option. See [Adding a script](docs/adding-a-script.md).
+4. Run `python3 -m unittest discover`, then open a pull request. GitHub runs the tests on Ubuntu 20.04, current Ubuntu and Windows. See [Testing](docs/testing.md).

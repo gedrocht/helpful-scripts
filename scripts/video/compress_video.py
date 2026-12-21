@@ -41,7 +41,9 @@ def fit_size(media, partial, args, common, audio):
             log = Path(folder, "pass")
             for step in (1, 2):
                 if args.codec == "h265":
-                    passes = ["-x265-params", f"log-level=error:pass={step}:stats={log}"]
+                    # Quoted, because a colon starts the next setting, and Windows paths have one.
+                    stats = str(log).replace("'", "'\\''")
+                    passes = ["-x265-params", f"log-level=error:pass={step}:stats='{stats}'"]
                 else:
                     passes = ["-pass", step, "-passlogfile", log]
                 note(f"Pass {step} of 2...")
