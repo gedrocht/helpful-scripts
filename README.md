@@ -117,5 +117,5 @@ Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice`
 
 1. Put it in the folder in `scripts/` that fits, or add a folder for a new category. Start it with a one-line description, and give it a `--help` option. A script that changes or moves files should preview by default.
 2. Put its tests in the folder with the same name in `tests/`. For `scripts/files/tidy_folder.py`, that is `tests/files/test_tidy_folder.py`.
-3. Write its page in the folder with the same name in `docs/`, and add a row to the table above. [Adding a script](docs/adding-a-script.md) has the details.
+3. Add a page for it in the folder with the same name in `docs/`, and a row in the table above. The tests fail if the page is missing or leaves out an option. See [Adding a script](docs/adding-a-script.md).
 4. Run `python3 -m unittest discover`, then open a pull request. GitHub runs the tests on Ubuntu 20.04, current Ubuntu and Windows. See [Testing](docs/testing.md).
