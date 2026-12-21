@@ -45,6 +45,9 @@ class FindDuplicatesTest(ScriptTest):
     def test_ignores_symbolic_links(self):
         self.make({"a": "same"})
         (self.dir / "b").symlink_to("a")
+        outside = self.dir.parent / "outside"
+        outside.write_text("same")
+        (self.dir / "c").symlink_to(outside)
         (self.dir / "loop").symlink_to(self.dir, target_is_directory=True)
         self.assertEqual(find_duplicates(self.dir), [])
 

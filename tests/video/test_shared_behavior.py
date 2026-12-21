@@ -35,6 +35,22 @@ class SharedBehaviorTest(VideoScriptTest):
         self.run_script("extract_audio.py", "a.mp4", "a.mp3", "--overwrite", ok=False)
         self.assertEqual((self.dir / "a.mp3").read_bytes(), before)
 
+    def test_no_script_replaces_another_input(self):
+        # The second input has the name that the first one's result would get.
+        for script, extra, second in (("compress_video.py", [], "a-compressed.mp4"), ("change_speed.py", [2], "a-2x.mp4"),
+                                      ("level_audio.py", [], "a-leveled.mp4"), ("preview_sheet.py", [], "a-preview.jpg"),
+                                      ("video_to_gif.py", [], "a.gif"), ("extract_audio.py", [], "a.mp3")):
+            with self.subTest(script):
+                self.make({"a.mp4": "", second: "precious"})
+                shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
+                text = self.run_script(script, *extra, "a.mp4", second, "--overwrite", ok=False)
+                self.assertIn("a.mp4: the output would replace the original", text)
+                self.assertEqual((self.dir / second).read_text(), "precious")
+        shutil.copy(str(self.silent), str(self.dir / "b.mkv"))
+        before = (self.dir / "b.mkv").read_bytes()
+        self.run_script("join_videos.py", "a.mp4", "b.mkv", "-o", "b.mkv", "--overwrite", ok=False)
+        self.assertEqual((self.dir / "b.mkv").read_bytes(), before)
+
     def test_two_inputs_never_share_an_output(self):
         shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
         shutil.copy(str(self.silent), str(self.dir / "a.mkv"))
