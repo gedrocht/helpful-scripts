@@ -35,7 +35,7 @@ def add_everything(archive, source):
             raise err
         left_out(err.filename, "removed during the backup")
 
-    start = source.stat()
+    disk = source.stat().st_dev
     stored = {str(source): Path(storable(source.name, ()))}  # the name in the zip file for every folder
     for root, folders, names in os.walk(source, onerror=failed):
         inside = stored.pop(root)
@@ -68,7 +68,8 @@ def add_everything(archive, source):
             if name and new.name != name:
                 print(f"stored as {new.name}, because its name isn't valid text: {path}", file=sys.stderr)
     # An unmounted disk leaves an empty folder behind, and then every file on it seems to have been deleted.
-    if not source.is_dir() or not os.path.samestat(start, source.stat()):
+    # Only the disk is compared, because on network disks such as sshfs a folder's own number can change by itself.
+    if not source.is_dir() or source.stat().st_dev != disk:
         raise FileNotFoundError(f"{source} was removed or unmounted during the backup")
 
 

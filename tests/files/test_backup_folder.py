@@ -166,16 +166,31 @@ class BackupFolderTest(ScriptTest):
             self.assertEqual([name for name in archive.namelist() if name.endswith(".log")], ["work/c.log"])
 
     def test_fails_if_the_disk_is_unmounted(self):
-        # What is left then is another, empty folder with the same name.
+        # What is left then is an empty folder on another disk.
         self.make({"a.log": "1"})
-
-        def unmount():
-            self.dir.rename(self.dir.with_name("elsewhere"))
-            self.dir.mkdir()
-
         with self.assertRaisesRegex(FileNotFoundError, "unmounted during the backup"):
-            self.backup_with_surprise("a.log", unmount)
+            self.backup_after_change("a.log", st_dev=1)
         self.assertEqual(list(self.backups.iterdir()), [])
+
+    def test_a_folder_whose_number_changes_is_still_the_same(self):
+        # This happens on network disks such as sshfs, when the system runs low on memory.
+        self.make({"a.log": "1"})
+        self.backup_after_change("a.log", st_ino=1)
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+
+    def backup_after_change(self, name, **changes):
+        """Back up while the numbers that the system gives for the folder change by this much."""
+        stat, changed = Path.stat, []
+
+        def changed_stat(path, **options):
+            info = stat(path, **options)
+            if not changed or path != self.dir:
+                return info
+            fields = {field: getattr(info, field) + changes.get(field, 0) for field in ("st_mode", "st_dev", "st_ino")}
+            return mock.Mock(**fields)
+
+        with mock.patch.object(Path, "stat", changed_stat):
+            self.backup_with_surprise(name, lambda: changed.append(True))
 
     def test_fails_if_the_whole_folder_disappears(self):
         self.make({"a.log": "1"})
