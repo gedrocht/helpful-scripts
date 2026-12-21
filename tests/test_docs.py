@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = sorted((ROOT / "scripts").rglob("*.py"))
-SCRIPTS = [path for path in MODULES if path.name != "video_common.py"]  # that one is only imported
+SCRIPTS = [path for path in MODULES if not path.stem.endswith("_common")]  # those are only imported
 PAGES = {ROOT / "docs" / path.parent.name / f"{path.stem}.md": path for path in SCRIPTS}
 
 

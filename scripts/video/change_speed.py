@@ -52,7 +52,7 @@ def main():
     parser.add_argument("speed", type=number(0.1, 100), help="2 is twice as fast, 0.5 is half speed")
     add_file_arguments(parser)
     parser.add_argument("--mute", action="store_true", help="drop the sound, such as for a time-lapse")
-    run_each(parser.parse_args(), change)
+    run_each(parser.parse_args(), change, label=r"-[\d.]+x")
 
 
 if __name__ == "__main__":

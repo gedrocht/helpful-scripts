@@ -7,6 +7,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from files_common import folder_argument, run, say, size_argument
+
 
 def file_hash(path):
     """Return the SHA-256 of a file, read in pieces so that big files don't fill the memory."""
@@ -59,21 +61,23 @@ def find_duplicates(folder, min_size=1):
     return [group for _, group in groups]
 
 
+def show(folder, min_size):
+    """Print every group of identical files."""
+    groups = find_duplicates(folder, min_size)
+    for group in groups:
+        say(f"{len(group)} copies, {group[0].stat().st_size:,} bytes each:")
+        for path in group:
+            say(f"  {path}")
+    say(f"{len(groups)} set(s) of duplicates found.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path)
-    parser.add_argument("--min-size", type=int, default=1, metavar="BYTES",
+    parser.add_argument("folder", type=folder_argument)
+    parser.add_argument("--min-size", type=size_argument, default=1, metavar="BYTES",
                         help="ignore files smaller than this (default: 1)")
     args = parser.parse_args()
-    sys.stdout.reconfigure(errors="backslashreplace")  # don't crash on unusual file names
-    if not args.folder.is_dir():
-        parser.error(f"not a folder: {args.folder}")
-    groups = find_duplicates(args.folder, args.min_size)
-    for group in groups:
-        print(f"{len(group)} copies, {group[0].stat().st_size:,} bytes each:")
-        for path in group:
-            print(f"  {path}")
-    print(f"{len(groups)} set(s) of duplicates found.")
+    run(lambda: show(args.folder, args.min_size))
 
 
 if __name__ == "__main__":

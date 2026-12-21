@@ -8,6 +8,8 @@ from pathlib import Path
 from video_common import (Media, VideoError, add_file_arguments, choose_output, clock, ffmpeg, note,
                           number, report, require_type, run_each, safe_output)
 
+LARGEST_JPEG = 65500  # the most pixels ffmpeg writes for one side
+
 
 def save_frame(media, moment, width, frame):
     """Save one frame as a small picture. Leaves no file if there is no frame at that time."""
@@ -30,6 +32,11 @@ def sheet(path, args):
     target = choose_output(path, args.output, "-preview", ".jpg")
     require_type(target, ".jpg", ".jpeg", ".png")
     count = args.columns * args.rows
+    width, height = media.display_size()
+    size = args.columns * (args.width + 6) + 6, args.rows * (args.width * height // max(1, width) + 6) + 6
+    if target.suffix.lower() != ".png" and max(size) > LARGEST_JPEG:
+        raise VideoError(f"the sheet would be {size[0]} x {size[1]} pixels, and JPEG allows {LARGEST_JPEG}. "
+                         "Use a smaller --width or fewer --rows")
     # The middle of each part, which avoids the often black first and last frames.
     times = [duration * (index + 0.5) / count for index in range(count)]
     with safe_output(target, args.inputs, args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:

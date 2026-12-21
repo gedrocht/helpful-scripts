@@ -13,6 +13,8 @@ These are in `scripts/files/`.
 | [`tidy_folder.py`](docs/files/tidy_folder.md) | Sorts loose files into subfolders by type | Only with `--apply` |
 | [`backup_folder.py`](docs/files/backup_folder.md) | Saves a folder as a dated zip file | Only adds the zip |
 
+`files_common.py` holds the code they share. Keep it in the same folder.
+
 ### Video scripts
 
 These are in `scripts/video/`. They need ffmpeg and Python 3.8 or newer, so they run on Ubuntu 20.04 as it comes: `sudo apt install ffmpeg`. They never change the original. The result is saved beside it, or wherever `-o` says.
@@ -47,7 +49,7 @@ On Windows, use `python` instead of `python3`. Run any script with `--help` to s
 
 If the text to find starts with a dash, put `--` before the folder, and any options before that: `bulk_rename.py --apply -- ~/Pictures/trip -copy ""`.
 
-`backup_folder.py` stops with an error if it can't read something. It doesn't follow links to other folders, and lists any that it leaves out.
+`backup_folder.py` stops with an error if it can't read something. It doesn't follow links to other folders, and lists any that it leaves out. Only you can read the zip file it makes.
 
 Video examples:
 

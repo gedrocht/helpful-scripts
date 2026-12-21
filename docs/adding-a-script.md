@@ -14,6 +14,8 @@ File scripts go in `scripts/files/` and video scripts in `scripts/video/`. Tests
 
 A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md).
 
+A file script uses `files_common.py`. `folder_argument` refuses empty names, `say` prints without failing when the output is cut off by `| head`, `carry_out` goes through the changes and says how far it got if it is stopped, and `run` handles Ctrl+C and dropped SSH sessions.
+
 ## Documentation
 
 1. Add a page with the script's name in `docs/files/` or `docs/video/`, to match the script's folder. Copy an existing one for the headings. It has to mention every option.

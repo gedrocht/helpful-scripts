@@ -31,4 +31,5 @@ Longer videos show times such as `0:12:30`, which you can give to [trim_video.py
 ## Good to know
 
 - The frames are spread evenly, and each comes from the middle of its part of the video.
+- A JPEG can be at most 65,500 pixels high or wide. Many rows of large frames from an upright video can go over that.
 - If the sound lasts longer than the picture, the last frame is repeated, and a note says so.

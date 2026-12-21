@@ -33,7 +33,7 @@ The result is `movie-leveled.mkv`. It also works on audio files such as MP3 and 
 ## Good to know
 
 - The last line shows the loudness range before and after, in LU. Lower means more even. The measurement ignores very quiet parts, so the number can go up when those parts become loud enough to count.
-- Every audio track is leveled. Silent ones are left alone.
+- Every audio track is leveled. Ones that are silent, or shorter than 0.4 seconds, are left alone.
 - The sound is encoded again, so level the original, not an earlier result.
 - The output keeps the file type if it can. Types it can't write become `.mkv`.
 - Subtitles are kept if the output type allows them.

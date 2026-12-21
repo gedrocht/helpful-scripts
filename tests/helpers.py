@@ -1,8 +1,10 @@
 """What the tests for all scripts share."""
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -24,6 +26,23 @@ def can_make_symlinks():
     return True
 
 
+def start_listening():
+    """Give to Popen as preexec_fn, so that a script gets the usual signals even if the tests run under nohup."""
+    for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+        signal.signal(number, signal.default_int_handler if number == signal.SIGINT else signal.SIG_DFL)
+
+
+def signal_when(process, ready, number, seconds=20):
+    """Send a signal to a process as soon as ready() is true. Return its exit code and what it printed on stderr."""
+    deadline = time.monotonic() + seconds
+    while not ready() and process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.002)
+    process.send_signal(number)
+    _, errors = process.communicate(timeout=seconds)
+    return process.returncode, errors.decode("utf-8", "replace")
+
+
+needs_signals = unittest.skipUnless(os.name == "posix", "needs Unix signals")
 needs_symlinks = unittest.skipUnless(can_make_symlinks(), "this account can't make symbolic links")
 # An administrator on Unix can read everything, so nothing can be locked.
 needs_locks = unittest.skipIf(os.name == "posix" and os.geteuid() == 0, "root can read locked files")

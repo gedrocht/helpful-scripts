@@ -99,7 +99,7 @@ def main():
                         help="h265 is smaller but slower, and old devices can't play it (default: h264)")
     parser.add_argument("--preset", choices=["veryfast", "fast", "medium", "slow", "veryslow"], default="medium",
                         help="slower makes smaller files (default: medium)")
-    run_each(parser.parse_args(), compress)
+    run_each(parser.parse_args(), compress, label="-compressed")
 
 
 if __name__ == "__main__":

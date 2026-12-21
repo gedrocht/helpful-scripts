@@ -1,11 +1,15 @@
 import contextlib
 import io
 import os
+import signal
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest, needs_symlinks
+from tests.helpers import SCRIPTS, ScriptTest, lock, needs_locks, needs_signals, needs_symlinks, signal_when, \
+    start_listening
 
 import bulk_rename
 from bulk_rename import plan_renames
@@ -112,6 +116,47 @@ class BulkRenameTest(ScriptTest):
         self.make({"a-copy.txt": "1"})
         self.run_script("bulk_rename.py", "--apply", "--", self.dir, "-copy", "")
         self.assertEqual(self.names(), ["a.txt"])
+
+
+    def test_refuses_names_that_are_too_long(self):
+        self.make({"a1": "1", "a2" + "x" * 240: "2"})
+        text = self.run_script("bulk_rename.py", self.dir, "a", "y" * 100, "--apply", ok=False)
+        self.assertIn("is too long", text)
+        self.assertEqual(self.names(), ["a1", "a2" + "x" * 240])
+
+    def test_an_empty_folder_name_is_not_the_current_folder(self):
+        self.make({"a": "1"})
+        self.assertIn("name is empty", self.run_script("bulk_rename.py", "", "a", "b", "--apply", ok=False))
+        self.assertEqual(self.names(), ["a"])
+
+    def test_finishes_if_nobody_reads_the_output(self):
+        self.make({f"a{number}": "" for number in range(300)})
+        process = subprocess.Popen([sys.executable, str(SCRIPTS / "files" / "bulk_rename.py"), str(self.dir), "a", "b",
+                                    "--apply"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process.stdout.close()  # what head does when it has enough
+        errors = process.stderr.read()
+        process.stderr.close()
+        self.assertEqual((process.wait(timeout=20), errors), (0, b""))
+        self.assertEqual({name[0] for name in self.names()}, {"b"})
+
+    @needs_signals
+    def test_says_how_far_it_got_when_stopped(self):
+        self.make({f"a{number:05}": "" for number in range(20000)})
+        process = subprocess.Popen([sys.executable, str(SCRIPTS / "files" / "bulk_rename.py"), str(self.dir), "a", "b",
+                                    "--apply"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, preexec_fn=start_listening)
+        code, errors = signal_when(process, (self.dir / "b00100").exists, signal.SIGHUP)
+        done = sum(name.startswith("b") for name in self.names())
+        self.assertLess(done, 20000)
+        self.assertEqual((code, errors), (1, f"Stopped after renaming {done} of 20000 file(s)\n"))
+
+    @needs_locks
+    def test_explains_a_locked_folder(self):
+        self.make({"locked/inside/a": "1"})
+        unlock = lock(self.dir / "locked")
+        try:
+            self.assertIn("Nothing renamed", self.run_script("bulk_rename.py", "locked", "a", "b", ok=False))
+        finally:
+            unlock()
 
 
 if __name__ == "__main__":

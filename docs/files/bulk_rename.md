@@ -39,6 +39,8 @@ python3 scripts/files/bulk_rename.py ~/notes '^(\d{4}-\d\d-\d\d) (.*)\.txt$' '\2
 
 - It replaces every match in the name, including in the extension.
 - It doesn't rename folders or look inside subfolders.
-- If any new name is empty, contains a slash, already exists, or would be used twice, it renames nothing.
+- If any new name is empty, too long, contains a slash, already exists, or would be used twice, it renames nothing.
 - If the system refuses a name for another reason, it stops there and says how many files are done. Windows, for example, doesn't allow `:` or `?` in names.
+- If you stop it with Ctrl+C, it says how many files are done.
+- Some regular expressions, such as `(a+)+$`, take practically forever on long names. If nothing appears, press Ctrl+C. Nothing is renamed before the first line appears.
 - There is no undo.
