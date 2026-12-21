@@ -160,7 +160,9 @@ class SharedBehaviorTest(VideoScriptTest):
                 shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
                 self.run_script(script, *extra, "a.mp4")
                 result = f"a{ending}.mp4"
-                self.assertIn(f"Skipped {result}", self.run_script(script, *extra, "a.mp4", result, ok=False))
+                text = self.run_script(script, *extra, "a.mp4", result, "--overwrite", ok=False)
+                self.assertIn(f"Skipped {result}", text)
+                self.assertIn(f"replace the original {result}, which is one of the input files", text)
                 self.assertEqual(self.names(), [result, "a.mp4"])
                 (self.dir / result).unlink()
 
