@@ -158,6 +158,17 @@ class BulkRenameTest(ScriptTest):
         finally:
             unlock()
 
+    def test_only_says_that_nothing_was_renamed_if_that_is_so(self):
+        self.make({"a": "1"})
+        planner = "plan_renames"
+        for name, message in ((planner, "Stopped. Nothing renamed."), ("carry_out", "Stopped.")):
+            with self.subTest(name), mock.patch.object(bulk_rename, name, side_effect=KeyboardInterrupt), \
+                    mock.patch("sys.argv", ["bulk_rename.py", str(self.dir), "a", "b", "--apply"]), \
+                    mock.patch("files_common.signal.signal"), \
+                    contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+                bulk_rename.main()
+            self.assertEqual(caught.exception.code, message)
+
 
 if __name__ == "__main__":
     unittest.main()

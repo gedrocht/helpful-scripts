@@ -71,6 +71,8 @@ def tidy(args):
         plan = plan_moves(args.folder)
     except (ValueError, OSError) as err:
         sys.exit(f"Nothing moved: {err}")
+    except KeyboardInterrupt:
+        sys.exit("Stopped. Nothing moved.")
     carry_out(plan, move if args.apply else lambda source, target: None, "moving" if args.apply else "listing")
     say(f"{len(plan)} file(s) moved." if args.apply
         else f"Preview only: {len(plan)} file(s) would be moved. Add --apply to do it.")
@@ -84,7 +86,7 @@ def main():
     # "$FOLDER/" is the whole disk if FOLDER isn't set, and loose files there, such as a swap file, have to stay.
     if args.folder.resolve() == Path(args.folder.resolve().anchor):
         parser.error("won't tidy the top folder of a disk, because the system may need files there")
-    run(lambda: tidy(args), stopped="Stopped. Nothing moved.")
+    run(lambda: tidy(args))
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from unittest import mock
 from tests.helpers import SCRIPTS, ScriptTest, lock, needs_locks, needs_signals, needs_symlinks, signal_when, \
     start_listening
 
+import backup_folder
 from backup_folder import backup
 
 NOW = datetime(2026, 1, 2, 3, 4, 5)
@@ -164,9 +165,36 @@ class BackupFolderTest(ScriptTest):
         with zipfile.ZipFile(self.backups / "work_2026-01-02_030405.zip") as archive:
             self.assertEqual([name for name in archive.namelist() if name.endswith(".log")], ["work/c.log"])
 
+    def test_fails_if_the_disk_is_unmounted(self):
+        # What is left then is an empty folder on another disk.
+        self.make({"a.log": "1"})
+        with self.assertRaisesRegex(FileNotFoundError, "unmounted during the backup"):
+            self.backup_after_change("a.log", st_dev=1)
+        self.assertEqual(list(self.backups.iterdir()), [])
+
+    def test_a_folder_whose_number_changes_is_still_the_same(self):
+        # This happens on network disks such as sshfs, when the system runs low on memory.
+        self.make({"a.log": "1"})
+        self.backup_after_change("a.log", st_ino=1)
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+
+    def backup_after_change(self, name, **changes):
+        """Back up while the numbers that the system gives for the folder change by this much."""
+        stat, changed = Path.stat, []
+
+        def changed_stat(path, **options):
+            info = stat(path, **options)
+            if not changed or path != self.dir:
+                return info
+            fields = {field: getattr(info, field) + changes.get(field, 0) for field in ("st_mode", "st_dev", "st_ino")}
+            return mock.Mock(**fields)
+
+        with mock.patch.object(Path, "stat", changed_stat):
+            self.backup_with_surprise(name, lambda: changed.append(True))
+
     def test_fails_if_the_whole_folder_disappears(self):
         self.make({"a.log": "1"})
-        with self.assertRaisesRegex(FileNotFoundError, "removed during the backup"):
+        with self.assertRaisesRegex(FileNotFoundError, "removed or unmounted during the backup"):
             self.backup_with_surprise("a.log", lambda: shutil.rmtree(str(self.dir)))
         self.assertEqual(list(self.backups.iterdir()), [])
 
@@ -189,6 +217,16 @@ class BackupFolderTest(ScriptTest):
         for args in (("", self.backups), (self.dir, "")):
             self.assertIn("name is empty", self.run_script("backup_folder.py", *args, ok=False))
         self.assertEqual(self.names(), [])
+
+    def test_only_says_that_nothing_was_saved_if_that_is_so(self):
+        self.make({"a": "1"})
+        for name, message in (("backup", "Backup stopped. Nothing was saved."), ("say", "Stopped.")):
+            with self.subTest(name), mock.patch.object(backup_folder, name, side_effect=KeyboardInterrupt), \
+                    mock.patch("sys.argv", ["backup_folder.py", str(self.dir), str(self.backups)]), \
+                    mock.patch("files_common.signal.signal"), \
+                    contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+                backup_folder.main()
+            self.assertEqual(caught.exception.code, message)
 
 
 if __name__ == "__main__":

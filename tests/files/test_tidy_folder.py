@@ -106,6 +106,17 @@ class TidyFolderTest(ScriptTest):
         self.make({"server.key": "1"})
         self.assertEqual([new.parent.name for _, new in plan_moves(self.dir)], ["Other"])
 
+    def test_only_says_that_nothing_was_moved_if_that_is_so(self):
+        self.make({"a": "1"})
+        planner = "plan_moves"
+        for name, message in ((planner, "Stopped. Nothing moved."), ("carry_out", "Stopped.")):
+            with self.subTest(name), mock.patch.object(tidy_folder, name, side_effect=KeyboardInterrupt), \
+                    mock.patch("sys.argv", ["tidy_folder.py", str(self.dir), "--apply"]), \
+                    mock.patch("files_common.signal.signal"), \
+                    contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+                tidy_folder.main()
+            self.assertEqual(caught.exception.code, message)
+
 
 if __name__ == "__main__":
     unittest.main()

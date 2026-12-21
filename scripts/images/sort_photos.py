@@ -165,6 +165,8 @@ def sort(source, destination, args):
         moves, duplicates, undated = plan_sort(source, destination, args.by)
     except OSError as error:
         sys.exit(f"Nothing sorted: {error}")
+    except KeyboardInterrupt:
+        sys.exit("Stopped. Nothing sorted.")
     done = "copied" if args.copy else "moved"
     count = 0
     try:
@@ -200,7 +202,7 @@ def main():
     source, destination = args.source.resolve(), args.destination.resolve()
     if os.path.lexists(destination) and not destination.is_dir():
         parser.error(f"not a folder: {args.destination}")
-    run(lambda: sort(source, destination, args), stopped="Stopped. Nothing sorted.")
+    run(lambda: sort(source, destination, args))
 
 
 if __name__ == "__main__":

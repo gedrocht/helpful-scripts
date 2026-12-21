@@ -35,10 +35,12 @@ def add_everything(archive, source):
             raise err
         left_out(err.filename, "removed during the backup")
 
+    disk = source.stat().st_dev
     stored = {str(source): Path(storable(source.name, ()))}  # the name in the zip file for every folder
     for root, folders, names in os.walk(source, onerror=failed):
         inside = stored.pop(root)
         others = {*folders, *names}
+        subfolders = set(folders)  # quicker to search than a list
         # Add the folder itself too, so that empty folders are kept.
         for name in ("", *folders, *names):
             path = Path(root, name)
@@ -47,7 +49,7 @@ def add_everything(archive, source):
                 new = inside / storable(name, others)
                 others.add(new.name)
             try:
-                if name in folders:
+                if name in subfolders:
                     if path.is_symlink():
                         left_out(path, "link to a folder")
                     stored[str(path)] = new
@@ -65,8 +67,10 @@ def add_everything(archive, source):
                 continue
             if name and new.name != name:
                 print(f"stored as {new.name}, because its name isn't valid text: {path}", file=sys.stderr)
-    if not source.is_dir():
-        raise FileNotFoundError(f"{source} was removed during the backup")
+    # An unmounted disk leaves an empty folder behind, and then every file on it seems to have been deleted.
+    # Only the disk is compared, because on network disks such as sshfs a folder's own number can change by itself.
+    if not source.is_dir() or source.stat().st_dev != disk:
+        raise FileNotFoundError(f"{source} was removed or unmounted during the backup")
 
 
 def backup(source, destination, now=None):
@@ -106,6 +110,8 @@ def save(args):
         target = backup(args.source, args.destination)
     except (ValueError, OSError, zipfile.BadZipFile) as err:
         sys.exit(f"Backup failed: {err}")
+    except KeyboardInterrupt:
+        sys.exit("Backup stopped. Nothing was saved.")
     say(f"Saved {target} ({target.stat().st_size:,} bytes)")
 
 
@@ -114,7 +120,7 @@ def main():
     parser.add_argument("source", type=folder_argument, help="folder to back up")
     parser.add_argument("destination", type=path_argument, help="folder to put the zip file in")
     args = parser.parse_args()
-    run(lambda: save(args), stopped="Backup stopped. Nothing was saved.")
+    run(lambda: save(args))
 
 
 if __name__ == "__main__":

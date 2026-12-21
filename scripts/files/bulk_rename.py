@@ -49,6 +49,8 @@ def rename(args):
         plan = plan_renames(args.folder, args.find, args.replace, args.regex)
     except (OSError, ValueError, re.error, IndexError) as err:
         sys.exit(f"Nothing renamed: {err}")
+    except KeyboardInterrupt:
+        sys.exit("Stopped. Nothing renamed.")
     carry_out(plan, Path.rename if args.apply else lambda old, new: None, "renaming" if args.apply else "listing")
     say(f"{len(plan)} file(s) renamed." if args.apply
         else f"Preview only: {len(plan)} file(s) would be renamed. Add --apply to do it.")
@@ -64,7 +66,7 @@ def main():
     args = parser.parse_args()
     if not args.find:
         parser.error("FIND can't be empty")
-    run(lambda: rename(args), stopped="Stopped. Nothing renamed.")
+    run(lambda: rename(args))
 
 
 if __name__ == "__main__":
