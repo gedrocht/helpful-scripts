@@ -18,7 +18,7 @@ DAMAGED /home/you/videos/trip.mkv: stops at 0:12:41, but should last 0:31:05
 | `--quick` | Plays only the last 10 seconds. It finds cut-off files, but not damage in the middle. | Off |
 | `--all` | Also lists the videos that are fine | Off |
 
-It exits with code 1 if any video is damaged.
+A file that isn't a video, or that you have no permission to read, is listed as `SKIPPED`. The script exits with code 1 if any video is damaged or skipped.
 
 ## Good to know
 

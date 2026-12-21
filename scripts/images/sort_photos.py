@@ -7,10 +7,12 @@ import os
 import re
 import shutil
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from image_common import CAMERA_IFD, DATE_DIGITIZED, DATE_TAKEN, DamagedImage, find_exif, read_tags
+
+from files_common import folder_argument, path_argument, run, say
 
 PHOTOS = set("jpg jpeg png heic heif webp avif tif tiff gif dng cr2 nef arw orf rw2".split())
 # Videos, and files that cameras and editing programs keep beside a photo.
@@ -21,12 +23,14 @@ NAME_DATE = re.compile(r"(?<!\d)((?:19|20)\d\d)([-_.]?)(\d\d)\2(\d\d)(?!\d(?!\d{
 
 
 def make_date(year, month, day):
-    """Return a date, or None if it isn't a real one, or is what a camera writes when its clock isn't set."""
+    """Return a date, or None if it isn't real, is in the future, or is what a camera writes without a set clock."""
     try:
         found = date(int(year), int(month), int(day))
     except ValueError:
         return None
-    return None if found in (date(1970, 1, 1), date(1980, 1, 1)) or found.year < 1900 else found
+    unset = found in (date(1970, 1, 1), date(1980, 1, 1))
+    # A day of slack for photos from another time zone
+    return None if unset or found.year < 1900 or found > date.today() + timedelta(days=1) else found
 
 
 def date_inside(path):
@@ -154,42 +158,48 @@ def put(path, place, copy):
         path.unlink()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="folder with photos; subfolders are included")
-    parser.add_argument("destination", type=Path, help="folder to sort them into; can be the same one")
-    parser.add_argument("--by", choices=list(LAYOUTS), default="month",
-                        help="year: 2021, month: 2021/2021-03, day: 2021/2021-03-04 (default: month)")
-    parser.add_argument("--copy", action="store_true", help="copy instead of move, such as from a camera card")
-    parser.add_argument("--apply", action="store_true", help="do it")
-    args = parser.parse_args()
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="backslashreplace")  # don't crash on unusual file names
-    if not args.source.is_dir():
-        parser.error(f"not a folder: {args.source}")
-    source, destination = args.source.resolve(), args.destination.resolve()
-    if os.path.lexists(destination) and not destination.is_dir():
-        parser.error(f"not a folder: {args.destination}")
+def sort(source, destination, args):
+    """Show where the photos go, and move or copy them if --apply is given."""
     try:
         moves, duplicates, undated = plan_sort(source, destination, args.by)
     except OSError as error:
         sys.exit(f"Nothing sorted: {error}")
     done = "copied" if args.copy else "moved"
-    for count, (path, place) in enumerate(moves):
-        if args.apply:
-            try:
+    count = 0
+    try:
+        for path, place in moves:
+            if args.apply:
                 put(path, place, args.copy)
-            except OSError as error:
-                sys.exit(f"Stopped after {count} of {len(moves)} file(s) were {done}: {error}")
-            except KeyboardInterrupt:
-                sys.exit(f"Stopped after {count} of {len(moves)} file(s) were {done}.")
-        print(f"{path.relative_to(source)} -> {place.relative_to(destination)}")
+                count += 1
+            say(f"{path.relative_to(source)} -> {place.relative_to(destination)}")
+    except (OSError, KeyboardInterrupt) as error:
+        # The signal can arrive just after a file was moved but before it was counted.
+        if args.apply and isinstance(error, KeyboardInterrupt) and count < len(moves) \
+                and not os.path.lexists(moves[count][0]):
+            count += 1
+        reason = f": {error}" if isinstance(error, OSError) else "."
+        sys.exit(f"Stopped after {count} of {len(moves)} file(s) were {done}{reason}")
     for path, place in duplicates:
-        print(f"left alone, {place.relative_to(destination)} is the same: {path.relative_to(source)}")
+        say(f"left alone, {place.relative_to(destination)} is the same: {path.relative_to(source)}")
     for path in undated:
-        print(f"left alone, no date found: {path.relative_to(source)}")
-    print(f"{len(moves)} file(s) {done}." if args.apply
-          else f"Preview only: {len(moves)} file(s) would be {done}. Add --apply to do it.")
+        say(f"left alone, no date found: {path.relative_to(source)}")
+    say(f"{len(moves)} file(s) {done}." if args.apply
+        else f"Preview only: {len(moves)} file(s) would be {done}. Add --apply to do it.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=folder_argument, help="folder with photos; subfolders are included")
+    parser.add_argument("destination", type=path_argument, help="folder to sort them into; can be the same one")
+    parser.add_argument("--by", choices=list(LAYOUTS), default="month",
+                        help="year: 2021, month: 2021/2021-03, day: 2021/2021-03-04 (default: month)")
+    parser.add_argument("--copy", action="store_true", help="copy instead of move, such as from a camera card")
+    parser.add_argument("--apply", action="store_true", help="do it")
+    args = parser.parse_args()
+    source, destination = args.source.resolve(), args.destination.resolve()
+    if os.path.lexists(destination) and not destination.is_dir():
+        parser.error(f"not a folder: {args.destination}")
+    run(lambda: sort(source, destination, args), stopped="Stopped. Nothing sorted.")
 
 
 if __name__ == "__main__":

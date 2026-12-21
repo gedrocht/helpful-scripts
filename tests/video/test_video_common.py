@@ -8,7 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest, needs_symlinks
+from tests.helpers import ScriptTest, lock, needs_locks, needs_symlinks
 from tests.video.media import VideoScriptTest, ffmpeg
 
 import video_common
@@ -234,6 +234,20 @@ class RealFileTest(VideoScriptTest):
         check_length(self.clip, None)
         with self.assertRaisesRegex(VideoError, "may be damaged"):
             check_length(self.clip, 12)
+
+
+    def test_says_why_a_file_cannot_be_used(self):
+        self.make({"notes.txt": "dear diary\n" * 50, "folder.mp4/x": ""})
+        for name, message in (("notes.txt", "a text file|can't read"), ("folder.mp4", "is a folder")):
+            with self.subTest(name), self.assertRaisesRegex(VideoError, message):
+                Media(self.dir / name)
+
+    @needs_locks
+    def test_says_if_a_file_is_locked(self):
+        self.make({"a.mp4": "1"})
+        self.addCleanup(lock(self.dir / "a.mp4"))
+        with self.assertRaisesRegex(VideoError, "permission|can't read"):  # Windows can't tell in advance
+            Media(self.dir / "a.mp4")
 
 
 if __name__ == "__main__":

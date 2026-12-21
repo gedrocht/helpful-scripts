@@ -27,7 +27,7 @@ Preview only: 2 file(s) would be moved. Add --apply to do it.
 1. The date that the camera stored in the photo.
 2. If there is none, a date in the file name, such as `IMG_20210304_120000.jpg` or `2021-03-04.png`.
 
-Without either, the file stays where it is. The date of the file itself isn't used, because copying often changes it.
+A date in the future doesn't count. Without a usable date, the file stays where it is. The date of the file itself isn't used, because copying often changes it.
 
 ## Good to know
 

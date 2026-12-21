@@ -25,5 +25,10 @@ class JoinVideosTest(VideoScriptTest):
         self.assertEqual(probe(self.dir / "a-joined.mp4")["kinds"], ["video", "audio"])
 
 
+    def test_says_which_file_is_bad(self):
+        self.make({"bad.mp4": "nonsense"})
+        self.assertIn("bad.mp4: ffmpeg can't read", self.run_script("join_videos.py", self.clip, "bad.mp4", ok=False))
+
+
 if __name__ == "__main__":
     unittest.main()

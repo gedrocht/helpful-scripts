@@ -4,11 +4,19 @@ import argparse
 import heapq
 import os
 import re
+import signal
 import stat
 import sys
 from pathlib import Path
 
 MOSTLY = 0.9  # a folder with this share of its size in one subfolder is left out, as the subfolder says more
+
+
+def path_argument(text):
+    """Argparse type for a path. Refuses an empty one, which Path takes for the current folder."""
+    if not text:
+        raise argparse.ArgumentTypeError("the folder name is empty (use . for the current folder)")
+    return Path(text)
 
 
 def human(size):
@@ -103,10 +111,12 @@ def deleted_but_open(device, processes=Path("/proc")):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, epilog="Use sudo to include what other users have.")
-    parser.add_argument("folder", type=Path, nargs="?", default=Path("/"),
+    parser.add_argument("folder", type=path_argument, nargs="?", default=Path("/"),
                         help="where to look; other disks mounted inside it are left out (default: /)")
     parser.add_argument("--top", type=int, default=15, metavar="N", help="how many of each to show (default: 15)")
     args = parser.parse_args()
+    if hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # end quietly when the output goes to a program such as head
     sys.stdout.reconfigure(errors="backslashreplace")  # don't crash on unusual file names
     if not args.folder.is_dir():
         parser.error(f"not a folder: {args.folder}")

@@ -118,7 +118,7 @@ def main():
                         help="longer pauses are cut down to this (default: 0.7)")
     parser.add_argument("--threshold", type=number(-90, -10), metavar="DB",
                         help="what counts as quiet, such as -45 (default: chosen to suit each recording)")
-    run_each(parser.parse_args(), trim)
+    run_each(parser.parse_args(), trim, label="-trimmed")
 
 
 if __name__ == "__main__":

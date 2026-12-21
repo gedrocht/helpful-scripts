@@ -84,6 +84,20 @@ class RemovePhotoInfoTest(ScriptTest):
         self.assertEqual((self.dir / "a-clean.jpg").read_bytes(), jpeg())
         self.run_script("remove_photo_info.py", "a.jpg", ok=False)  # the copy is there already
 
+    def test_skips_its_own_results(self):
+        (self.dir / "a.jpg").write_bytes(jpeg())
+        self.run_script("remove_photo_info.py", "a.jpg")
+        (self.dir / "out").mkdir()
+        self.assertIn("Skipped", self.run_script("remove_photo_info.py", "a.jpg", "a-clean.jpg", "-o", "out"))
+        self.assertEqual(self.names(), ["a-clean.jpg", "a.jpg", "out/a-clean.jpg"])
+
+    def test_does_not_pretend_to_convert(self):
+        for name in ("a.jpg", "wrong.png"):
+            (self.dir / name).write_bytes(jpeg())
+        self.assertIn("must end in .jpg", self.run_script("remove_photo_info.py", "a.jpg", "-o", "b.png", ok=False))
+        self.run_script("remove_photo_info.py", "wrong.png")
+        self.assertEqual(self.names(), ["a.jpg", "wrong-clean.png", "wrong.png"])
+
     def test_explains_problems(self):
         self.make({"a.txt": "text"})
         (self.dir / "cut.jpg").write_bytes(jpeg()[:-8])

@@ -67,6 +67,8 @@ def split(path, args):
     kind = media.path.suffix.lower()
     if kind not in COPY and kind not in ENCODE:
         raise VideoError(f"can't split {kind or 'this type of'} files; convert it with extract_audio.py first")
+    if args.parts and duration / args.parts < 1:
+        raise VideoError(f"{args.parts} parts would be shorter than a second each; use fewer")
     titles = []
     if args.chapters:
         chapters = read_chapters(media)

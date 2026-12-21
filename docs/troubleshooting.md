@@ -14,6 +14,26 @@ Two files would get the same name, so `bulk_rename.py` changed nothing. Use a lo
 
 The first three are done and the rest are unchanged. Fix the problem in the message, then run the command without `--apply` to see what is left. Look at the new names first: replacing `IMG` with `IMG_2` again would change the finished files a second time.
 
+### "the folder name is empty"
+
+The command got `""` as the folder, usually because a variable such as `$FOLDER` isn't set in your shell script. Use `.` if you mean the folder you are in.
+
+### "won't tidy the top folder of a disk"
+
+`tidy_folder.py` doesn't touch `/`, because the system may need files there. If you wrote `"$FOLDER/"`, the variable isn't set.
+
+### "the new name ... is too long"
+
+Most systems allow names of up to 255 bytes. Nothing was renamed. Use a shorter replacement.
+
+### "not backed up (removed during the backup)"
+
+Something deleted the file while the backup was running, which is normal for logs and temporary files. The rest is saved.
+
+### "stored as caf%E9.txt, because its name isn't valid text"
+
+The name comes from a system with another encoding, and a zip file can't hold it. The contents are saved under the name in the message, and the original keeps its name.
+
 ### "Backup failed: ... Permission denied"
 
 Something in the folder can't be read. No backup is saved, because it would be incomplete. Fix the permissions, or run the script as a user who can read the folder.
@@ -52,17 +72,21 @@ The file is damaged, or is a type that Pillow doesn't know, such as an iPhone's 
 
 Run the `sudo apt install` command in the message.
 
-### "No module named 'video_common'"
+### "No module named 'video_common'" (or 'files_common')
 
-The script was copied without `video_common.py`. Keep both in the same folder. For audio and image scripts, keep the `video` folder beside theirs.
+The script was copied without that file. Keep both in the same folder. For audio and image scripts, keep the `video` and `files` folders beside theirs.
 
 ### "already exists (add --overwrite to replace it)"
 
 There is a result from an earlier run. Add `--overwrite`, or pick another name with `-o`.
 
+### "Skipped talk-2x.mp4, because it looks like an earlier result"
+
+You gave the script `talk.mp4` and also the result it made from it, as `*.mp4` does the second time. Give the result by itself if you do want to convert it.
+
 ### "the output would replace the original"
 
-The scripts never do this. Choose another name with `-o`.
+The scripts never do this. It also appears when an earlier result is among the inputs, as `*.mp4` does the second time. Choose another name with `-o`.
 
 ### "was just made from another input"
 

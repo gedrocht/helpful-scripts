@@ -89,6 +89,13 @@ class ShrinkImagesTest(ScriptTest):
         self.run_script("shrink_images.py", "a.jpg", "--max-size", 0, "--format", "png")
         self.assertEqual(self.open("a-small.png").size, (600, 300))
 
+    def test_skips_its_own_results(self):
+        self.save("a.png")
+        self.run_script("shrink_images.py", "a.png", "--max-size", 100)
+        (self.dir / "out").mkdir()
+        self.run_script("shrink_images.py", "a.png", "a-small.png", "--max-size", 100, "-o", "out")
+        self.assertEqual(self.names(), ["a-small.png", "a.png", "out/a-small.png"])
+
     def test_other_types_become_jpeg(self):
         self.save("a.bmp")
         self.run_script("shrink_images.py", "a.bmp")

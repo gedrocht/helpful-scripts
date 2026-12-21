@@ -3,6 +3,9 @@ import errno
 import io
 import os
 import random
+import signal
+import subprocess
+import sys
 import tempfile
 import unittest
 from collections import Counter
@@ -10,7 +13,8 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest, lock, needs_locks, needs_symlinks
+from tests.helpers import (SCRIPTS, ScriptTest, lock, needs_locks, needs_signals, needs_symlinks, signal_when,
+                           start_listening)
 from tests.images.pictures import exif, jpeg, part
 
 import sort_photos
@@ -43,7 +47,8 @@ class SortPhotosTest(ScriptTest):
                 self.assertEqual(date_in_name(Path(name)), expected)
 
     def test_dates_inside(self):
-        for taken, expected in (("2021:03:04 12:00:00", date(2021, 3, 4)), ("0000:00:00 00:00:00", None),
+        for taken, expected in (("2021:03:04 12:00:00", date(2021, 3, 4)), ("0000:00:00 00:00:00", None), ("2999:01:01 00:00:00", None),
+                               
                                 ("1980:01:01 00:00:00", None), ("1985:07:01 00:00:00", date(1985, 7, 1)), (None, None)):
             self.assertEqual(date_inside(self.add("a.jpg", photo(taken))), expected)
         for data in (b"", b"\xff\xd8\xffnonsense", b"text"):
@@ -152,6 +157,37 @@ class SortPhotosTest(ScriptTest):
                     mock.patch("sys.argv", ["x", str(self.dir / "in"), str(self.dir / "out"), "--apply"]), \
                     self.assertRaisesRegex(SystemExit, "after 1 of 2"):
                 sort_photos.main()
+
+    def many(self):
+        """Make 1500 photos, and return a command that sorts them."""
+        for number in range(1500):
+            self.add(f"{number:04}.jpg", photo(extra=str(number).encode()))
+        return [sys.executable, str(SCRIPTS / "images" / "sort_photos.py"), "in", "out", "--apply"]
+
+    @needs_signals
+    def test_finishes_when_nobody_reads_the_output(self):
+        with subprocess.Popen(self.many(), cwd=str(self.dir), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE) as process:
+            process.stdout.readline()
+            process.stdout.close()
+            self.assertEqual(process.stderr.read(), b"")
+        self.assertEqual((process.returncode, len(list(self.dir.glob("out/*/*/*")))), (0, 1500))
+
+    @needs_signals
+    def test_says_how_far_it_got_when_the_connection_drops(self):
+        with open(os.devnull, "w") as nowhere, subprocess.Popen(
+                self.many(), cwd=str(self.dir), stdout=nowhere, stderr=subprocess.PIPE,
+                preexec_fn=start_listening) as process:
+            code, text = signal_when(process, (self.dir / "out").exists, signal.SIGHUP)
+        moved = len(list(self.dir.glob("out/*/*/*")))
+        self.assertEqual((code, text.strip()), (1, f"Stopped after {moved} of 1500 file(s) were moved."))
+        self.assertEqual(len(self.names()), 1500)
+
+    def test_refuses_empty_names(self):
+        self.add("a.jpg")
+        for names in (("", "out"), ("in", "")):
+            self.assertIn("empty", self.run_script("sort_photos.py", *names, "--apply", ok=False))
+        self.assertEqual(self.names(), ["in/a.jpg"])
 
     def test_needs_folders(self):
         self.assertIn("not a folder", self.sort(ok=False))

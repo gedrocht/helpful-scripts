@@ -112,7 +112,7 @@ class CheckServerTest(ScriptTest):
         self.assertIn("only works on Linux", self.run_script("check_server.py", ok=False))
 
     def test_wrong_options(self):
-        for options in (["--disk", 0], ["--memory", 101]):
+        for options in (["--disk", 0], ["--memory", 101], ["--load", "nan"], ["--load", -1], ["--disk", "nan"]):
             self.run_script("check_server.py", *options, ok=False)
 
 

@@ -86,5 +86,26 @@ class TidyFolderTest(ScriptTest):
         self.assertEqual(self.names(), ["Images/a.jpg", "b.jpg"])
 
 
+    def test_an_empty_folder_name_is_not_the_current_folder(self):
+        self.make({"run.sh": "1"})
+        self.assertIn("name is empty", self.run_script("tidy_folder.py", "", "--apply", ok=False))
+        self.assertEqual(self.names(), ["run.sh"])
+
+    def test_refuses_the_top_folder_of_a_disk(self):
+        self.assertIn("top folder", self.run_script("tidy_folder.py", self.dir.anchor, ok=False))
+
+    def test_a_numbered_name_is_never_too_long(self):
+        name = "n" * 246 + ".jpg"
+        self.make({name: "new", f"Images/{name}": "old", "z.jpg": "1"})
+        self.run_script("tidy_folder.py", self.dir, "--apply")
+        self.assertEqual(len(self.names()), 3)
+        self.assertEqual({name.split("/")[0] for name in self.names()}, {"Images"})
+        self.assertLessEqual(max(map(len, os.listdir(self.dir / "Images"))), 255)
+
+    def test_server_keys_are_not_presentations(self):
+        self.make({"server.key": "1"})
+        self.assertEqual([new.parent.name for _, new in plan_moves(self.dir)], ["Other"])
+
+
 if __name__ == "__main__":
     unittest.main()

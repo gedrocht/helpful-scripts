@@ -127,12 +127,17 @@ def clean_webp(data):
     return b"RIFF" + struct.pack("<I", len(result) + 4) + b"WEBP" + result, found
 
 
+# The first of each is used in messages.
+ENDINGS = {"jpeg": (".jpg", ".jpeg", ".jpe", ".jfif"), "png": (".png",), "webp": (".webp",)}
+
+
 def clean(path, args):
     """Save a copy of one photo without hidden details, or only list them with --check."""
     if not path.is_file():
         raise VideoError(f"file not found: {path}")
     data = path.read_bytes()
-    cleaner = {"jpeg": clean_jpeg, "png": clean_png, "webp": clean_webp}.get(picture_type(data))
+    kind = picture_type(data)
+    cleaner = {"jpeg": clean_jpeg, "png": clean_png, "webp": clean_webp}.get(kind)
     if not cleaner:
         raise VideoError("this is not a JPEG, PNG or WebP picture")
     try:
@@ -144,6 +149,9 @@ def clean(path, args):
         print(f"{path}: {details or 'nothing hidden'}")
         return
     target = choose_output(path, args.output, "-clean", path.suffix)
+    # This script can't convert. A wrong ending that the original already has is left as it is.
+    if target.suffix.lower() not in (*ENDINGS[kind], path.suffix.lower()):
+        raise VideoError(f"the output name must end in {ENDINGS[kind][0]}, like the original's type")
     with safe_output(target, args.inputs, args.overwrite) as partial:
         partial.write_bytes(result)
     print(f"{target}: {'removed ' + details if details else 'nothing hidden to remove'}", flush=True)
@@ -153,7 +161,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_file_arguments(parser)
     parser.add_argument("--check", action="store_true", help="only list what is hidden in each photo")
-    run_each(parser.parse_args(), clean)
+    run_each(parser.parse_args(), clean, label="-clean")
 
 
 if __name__ == "__main__":

@@ -15,6 +15,8 @@ Scripts are sorted into folders by category: `files`, `video`, `audio`, `images`
 
 A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md). Audio and image scripts can use them too, by importing `audio_common` or `image_common` first. Shared code goes in a file whose name ends in `_common.py`.
 
+A file script uses `files_common.py`. `folder_argument` refuses empty names, `say` prints without failing when the output is cut off by `| head`, `carry_out` goes through the changes and says how far it got if it is stopped, and `run` handles Ctrl+C and dropped SSH sessions.
+
 ## Documentation
 
 1. Add a page with the script's name in the folder in `docs/` that matches the script's folder. Copy an existing one for the headings. It has to mention every option.

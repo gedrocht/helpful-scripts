@@ -76,5 +76,12 @@ class FindDuplicatesTest(ScriptTest):
         self.run_script("find_duplicates.py", self.dir, env={**os.environ, "PYTHONIOENCODING": "cp1252"})
 
 
+    def test_refuses_wrong_input(self):
+        for args, message in ((("",), "name is empty"), ((self.dir, "--min-size", -1), "not a whole number"),
+                              ((self.dir, "--min-size", "1KB"), "not a whole number")):
+            with self.subTest(message):
+                self.assertIn(message, self.run_script("find_duplicates.py", *args, ok=False))
+
+
 if __name__ == "__main__":
     unittest.main()

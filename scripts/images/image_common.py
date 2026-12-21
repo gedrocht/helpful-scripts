@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 # The image scripts save files the same way as the video ones: never over the original, and only when complete.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "video"))
+# sort_photos.py moves files the same way as the file ones.
+sys.path[:0] = [str(Path(__file__).resolve().parent.parent / folder) for folder in ("video", "files")]
 
 # Exif tag numbers
 ORIENTATION, CAMERA_IFD, GPS_IFD = 0x0112, 0x8769, 0x8825

@@ -1,5 +1,6 @@
 import unittest
 
+from tests.helpers import lock, needs_locks
 from tests.video.media import VideoScriptTest, ffmpeg
 
 
@@ -54,7 +55,21 @@ class CheckVideosTest(VideoScriptTest):
     def test_sound_only(self):
         self.assertIn("no video", self.run_script("check_videos.py", self.tone, ok=False))
 
+    @needs_locks
+    def test_a_locked_video_is_not_called_damaged(self):
+        path = self.long("a.mkv")
+        unlock = lock(path)
+        try:
+            text = self.run_script("check_videos.py", path, ok=False)
+        finally:
+            unlock()
+        self.assertIn(f"SKIPPED {path}: you don't have permission", text)
+        self.assertIn("0 damaged, 1 could not be checked", text)
+
     def test_wrong_paths(self):
+        self.make({"notes.txt": "just text\n" * 50})
+        self.assertIn("SKIPPED notes.txt", self.run_script("check_videos.py", "notes.txt", ok=False))
+        self.assertIn("empty", self.run_script("check_videos.py", "", ok=False))
         self.assertIn("not found", self.run_script("check_videos.py", "missing", ok=False))
         self.assertIn("no videos", self.run_script("check_videos.py", self.dir, ok=False))
 

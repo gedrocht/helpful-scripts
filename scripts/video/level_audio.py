@@ -23,7 +23,7 @@ KEEP = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".mp3", ".m4a", ".flac", ".wav"
 
 
 def measure(media, track, filters):
-    """Return ffmpeg's loudness figures for one audio track, or None if it is silent."""
+    """Return ffmpeg's loudness figures for one audio track, or None if it is silent or too short to measure."""
     result = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", media.source, "-map", f"0:a:{track}",
          "-af", f"{filters}loudnorm=print_format=json", "-f", "null", "-"],
@@ -67,7 +67,7 @@ def level(path, args):
             after = before and measure(media, index, filters)
             if not after:
                 options += ["-map", f"0:a:{index}"]
-                note(f"Audio track {index + 1} is silent, so it is left alone.")
+                note(f"Audio track {index + 1} is silent or shorter than 0.4 seconds, so it is left alone.")
                 continue
             # A range target at or above the measured one keeps loudnorm to a plain volume change.
             spread = min(20, max(11, math.ceil(after["input_lra"])))
@@ -98,7 +98,7 @@ def main():
                         help="strong suits late-night listening (default: medium)")
     parser.add_argument("--loudness", type=number(-40, -8), default=-16, metavar="LUFS",
                         help="overall volume; higher is louder (default: -16, broadcast TV is about -23)")
-    run_each(parser.parse_args(), level)
+    run_each(parser.parse_args(), level, label="-leveled")
 
 
 if __name__ == "__main__":

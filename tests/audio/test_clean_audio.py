@@ -54,6 +54,16 @@ class CleanAudioTest(AudioScriptTest):
         self.assertEqual(info["streams"][2]["tags"]["language"], "fre")
         self.assertAlmostEqual(info["seconds"], 6, delta=0.15)
 
+    def test_skips_its_own_results(self):
+        source, out = self.noisy(), self.dir / "out"
+        out.mkdir()
+        for script, label in (("clean_audio.py", "clean"), ("trim_silence.py", "trimmed")):
+            self.run_script(script, source)
+            text = self.run_script(script, source, self.dir / f"noisy-{label}.wav", "-o", out)
+            self.assertIn("Skipped", text)
+        self.assertEqual(self.names(), ["noisy-clean.wav", "noisy-trimmed.wav", "noisy.wav", "out/noisy-clean.wav",
+                                        "out/noisy-trimmed.wav"])
+
     def test_refuses_what_it_cannot_do(self):
         self.assertIn("no audio", self.run_script("clean_audio.py", self.silent, ok=False))
         self.assertIn("can't write .avi", self.run_script("clean_audio.py", self.clip, "-o", "a.avi", ok=False))

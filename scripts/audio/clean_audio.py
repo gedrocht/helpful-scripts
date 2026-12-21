@@ -91,7 +91,7 @@ def main():
                         help="also remove mains hum: 60 in North America, 50 in most other places")
     parser.add_argument("--low-cut", type=number(0, 500), default=80, metavar="HZ",
                         help="remove rumble below this pitch; 0 keeps it, for music (default: 80)")
-    run_each(parser.parse_args(), clean)
+    run_each(parser.parse_args(), clean, label="-clean")
 
 
 if __name__ == "__main__":

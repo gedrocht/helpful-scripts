@@ -1,12 +1,16 @@
 import contextlib
 import io
+import os
+import signal
+import subprocess
+import sys
 import unittest
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest
+from tests.helpers import SCRIPTS, ScriptTest, needs_signals, signal_when, start_listening
 
 import prune_backups
 from backup_folder import backup
@@ -78,7 +82,7 @@ class PruneBackupsTest(ScriptTest):
         self.make({"a_2026-01-02_000000.zip": "cut off"})
         text = self.run_script("prune_backups.py", self.dir, "--latest", 1, "--daily", 1, "--weekly", 1,
                                "--monthly", 1, "--apply", ok=False)
-        self.assertIn("DAMAGED a_2026-01-02", text)
+        self.assertIn("CAN'T OPEN a_2026-01-02", text)
         self.assertEqual(len(self.names()), 2)
 
     def test_refuses_dangerous_or_wrong_amounts(self):
@@ -87,6 +91,45 @@ class PruneBackupsTest(ScriptTest):
             self.run_script("prune_backups.py", self.dir, *option, "--apply", ok=False)
         self.assertIn("not a folder", self.run_script("prune_backups.py", "missing", ok=False))
         self.assertEqual(len(self.names()), 1)
+
+    def test_refuses_an_empty_folder_name(self):
+        self.zips("a_2026-01-02_000000.zip", "a_2026-01-01_000000.zip")
+        self.assertIn("empty", self.run_script("prune_backups.py", "", "--latest", 1, "--daily", 0, "--weekly", 0,
+                                               "--monthly", 0, "--apply", ok=False))
+        self.assertEqual(len(self.names()), 2)
+
+    def test_wrong_dates_do_not_push_out_good_backups(self):
+        self.zips("a_2026-01-01_000000.zip", "a_2026-01-02_000000.zip", "a_2999-01-01_000000.zip")
+        self.assertIn("future", self.run_script("prune_backups.py", self.dir, "--latest", 1, "--daily", 0,
+                                                "--weekly", 0, "--monthly", 0, "--apply"))
+        self.assertEqual(self.names(), ["a_2026-01-02_000000.zip", "a_2999-01-01_000000.zip"])
+
+    def many(self):
+        """Make 1500 backups, and return a command that deletes all but one."""
+        self.zips("a_2026-01-01_000000.zip")
+        data = (self.dir / "a_2026-01-01_000000.zip").read_bytes()
+        for number in range(1500):
+            (self.dir / f"a_2025-01-01_{number // 60:04}{number % 60:02}.zip").write_bytes(data)
+        return [sys.executable, str(SCRIPTS / "files" / "prune_backups.py"), str(self.dir), "--latest", "1",
+                "--daily", "0", "--weekly", "0", "--monthly", "0", "--apply"]
+
+    @needs_signals
+    def test_finishes_when_nobody_reads_the_output(self):
+        command = self.many()
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            process.stdout.readline()
+            process.stdout.close()
+            self.assertEqual(process.stderr.read(), b"")
+        self.assertEqual((process.returncode, len(self.names())), (0, 1))
+
+    @needs_signals
+    def test_says_how_far_it_got_when_stopped(self):
+        command = self.many()
+        with open(os.devnull, "w") as nowhere, \
+                subprocess.Popen(command, stdout=nowhere, stderr=subprocess.PIPE, preexec_fn=start_listening) as process:
+            code, text = signal_when(process, lambda: len(os.listdir(self.dir)) < 1490, signal.SIGHUP)
+        self.assertEqual(code, 1)
+        self.assertRegex(text, r"^Stopped\. \d+ backup")
 
     def test_carries_on_if_one_cannot_be_deleted(self):
         self.zips(*(f"a_2026-01-0{day}_000000.zip" for day in (1, 2, 3)))

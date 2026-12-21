@@ -4,8 +4,10 @@ import argparse
 import re
 import sys
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+
+from files_common import folder_argument, run, say
 
 # Only names that backup_folder.py writes, so that no other zip file is ever deleted.
 BACKUP_NAME = re.compile(r"(.+)_(\d{4}-\d\d-\d\d_\d{6})\.zip", re.S)
@@ -63,26 +65,9 @@ def count(text):
     return value
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="folder with the zip files")
-    parser.add_argument("--latest", type=count, default=3, help="always keep this many of the newest (default: 3)")
-    parser.add_argument("--daily", type=count, default=7, help="days to keep one backup for (default: 7)")
-    parser.add_argument("--weekly", type=count, default=4, help="weeks to keep one backup for (default: 4)")
-    parser.add_argument("--monthly", type=count, default=12, help="months to keep one backup for (default: 12)")
-    parser.add_argument("--name", help="only backups of the folder with this name")
-    parser.add_argument("--apply", action="store_true", help="delete the files")
-    args = parser.parse_args()
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="backslashreplace")  # don't crash on unusual file names
-    if not args.folder.is_dir():
-        parser.error(f"not a folder: {args.folder}")
-    if args.latest < 1:
-        parser.error("--latest must be at least 1, so that a backup is always left")
-    try:
-        backups = find_backups(args.folder)
-    except OSError as err:
-        sys.exit(f"Nothing deleted: {err}")
+def prune(args):
+    """Show which backups stay and which go, and delete those if --apply is given. Exit with 1 if one can't be."""
+    backups = find_backups(args.folder)
     if args.name is not None:
         backups = {name: found for name, found in backups.items() if name == args.name}
     if not backups:
@@ -90,35 +75,57 @@ def main():
 
     deleted = freed = 0
     failed = False
-    for name, found in backups.items():
-        damaged = [path for _, path in found if not is_whole(path)]
-        # A damaged backup must not take the place of a good one, so choose among the good ones only.
-        good = [(when, path) for when, path in found if path not in damaged]
-        kept = choose_kept(good, args.latest, daily=args.daily, weekly=args.weekly, monthly=args.monthly)
-        print(f"{name}: {len(found)} backup(s)")
-        for _, path in found:
-            if path in damaged:
-                print(f"  DAMAGED {path.name} (left alone, look at it yourself)")
-                failed = True
-                continue
-            if path in kept:
-                print(f"  keep    {path.name} ({kept[path]})")
-                continue
-            try:
-                size = path.stat().st_size
-                if args.apply:
-                    path.unlink()
-            except OSError as err:
-                print(f"  could not delete {path.name}: {err}", file=sys.stderr)
-                failed = True
-                continue
-            print(f"  delete  {path.name}")
-            deleted += 1
-            freed += size
-    print(f"{deleted} backup(s) deleted, {freed / 1e6:,.1f} MB freed." if args.apply else
-          f"Preview only: {deleted} backup(s) would be deleted, {freed / 1e6:,.1f} MB. Add --apply to do it.")
+    # A day of slack, because the computer that made a backup may be in another time zone.
+    limit = datetime.now() + timedelta(days=1)
+    try:
+        for name, found in backups.items():
+            broken = {path for _, path in found if not is_whole(path)}
+            future = {path for when, path in found if when > limit}
+            # Damaged backups and those with a wrong date must not take the place of good ones.
+            good = [(when, path) for when, path in found if path not in broken | future]
+            kept = choose_kept(good, args.latest, daily=args.daily, weekly=args.weekly, monthly=args.monthly)
+            kept.update(dict.fromkeys(future, "dated in the future, so check it yourself"))
+            say(f"{name}: {len(found)} backup(s)")
+            for _, path in found:
+                if path in broken:
+                    say(f"  CAN'T OPEN {path.name} (left alone, look at it yourself)")
+                    failed = True
+                    continue
+                if path in kept:
+                    say(f"  keep    {path.name} ({kept[path]})")
+                    continue
+                try:
+                    size = path.stat().st_size
+                    if args.apply:
+                        path.unlink()
+                except OSError as err:
+                    print(f"  could not delete {path.name}: {err}", file=sys.stderr)
+                    failed = True
+                    continue
+                deleted += 1
+                freed += size
+                say(f"  delete  {path.name}")
+    except KeyboardInterrupt:
+        sys.exit(f"Stopped. {deleted if args.apply else 0} backup(s) deleted.")
+    say(f"{deleted} backup(s) deleted, {freed / 1e6:,.1f} MB freed." if args.apply else
+        f"Preview only: {deleted} backup(s) would be deleted, {freed / 1e6:,.1f} MB. Add --apply to do it.")
     if failed:
         sys.exit(1)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=folder_argument, help="folder with the zip files")
+    parser.add_argument("--latest", type=count, default=3, help="always keep this many of the newest (default: 3)")
+    parser.add_argument("--daily", type=count, default=7, help="days to keep one backup for (default: 7)")
+    parser.add_argument("--weekly", type=count, default=4, help="weeks to keep one backup for (default: 4)")
+    parser.add_argument("--monthly", type=count, default=12, help="months to keep one backup for (default: 12)")
+    parser.add_argument("--name", help="only backups of the folder with this name")
+    parser.add_argument("--apply", action="store_true", help="delete the files")
+    args = parser.parse_args()
+    if args.latest < 1:
+        parser.error("--latest must be at least 1, so that a backup is always left")
+    run(lambda: prune(args), stopped="Stopped. Nothing deleted.")
 
 
 if __name__ == "__main__":

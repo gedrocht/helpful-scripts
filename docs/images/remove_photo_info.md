@@ -27,6 +27,7 @@ The result is `photo-clean.jpg`, beside the original. Share that one.
 
 ## Good to know
 
+- It can't convert, so with `-o` the name has to end like the original's type.
 - It can't hide what is in the picture, such as a street sign, or in the file name.
 - Some phones store extra brightness for HDR screens behind the picture. That goes too, so the photo looks like it does on a normal screen.
 - It can't do iPhone photos in HEIC. Save them as JPEG first.

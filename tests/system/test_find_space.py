@@ -81,6 +81,7 @@ class FindSpaceTest(ScriptTest):
         self.assertIn("large", text)
 
     def test_wrong_options(self):
+        self.assertIn("empty", self.run_script("find_space.py", "", ok=False))
         self.assertIn("not a folder", self.run_script("find_space.py", "missing", ok=False))
         self.assertIn("at least 1", self.run_script("find_space.py", self.dir, "--top", 0, ok=False))
 

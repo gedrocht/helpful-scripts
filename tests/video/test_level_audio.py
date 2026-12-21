@@ -64,5 +64,10 @@ class LevelAudioTest(VideoScriptTest):
         self.assertAlmostEqual(probe(self.dir / "tone-leveled.wav")["seconds"], 3, delta=0.1)
 
 
+    def test_a_very_short_sound_is_not_just_called_silent(self):
+        ffmpeg("-i", self.tone, "-t", 0.2, self.dir / "blip.wav")
+        self.assertIn("shorter than 0.4 seconds", self.run_script("level_audio.py", "blip.wav"))
+
+
 if __name__ == "__main__":
     unittest.main()

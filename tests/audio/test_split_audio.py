@@ -95,7 +95,7 @@ class SplitAudioTest(AudioScriptTest):
         aac = self.dir / "a.aac"
         ffmpeg("-i", self.tone, aac)
         for text, args in (("no chapters", [recording(), "--chapters"]), ("this is a video", [self.clip, "--parts", 2]),
-                           ("can't split .aac", [aac, "--parts", 2]), ("at least 5", [recording(), "--every", 1]),
+                           ("can't split .aac", [aac, "--parts", 2]), ("shorter than a second", [self.tone, "--parts", 9]), ("at least 5", [recording(), "--every", 1]),
                            ("is a file", [recording(), "--parts", 2, "-o", "file"])):
             with self.subTest(text):
                 self.assertIn(text, self.run_script("split_audio.py", *args, ok=False))

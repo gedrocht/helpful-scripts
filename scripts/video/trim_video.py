@@ -35,6 +35,8 @@ def trim(args):
     with safe_output(target, [args.input], args.overwrite) as partial:
         ffmpeg("-ss", args.start, "-i", media.source, "-t", end - args.start, *options,
                "-map_chapters", "-1", partial)
+        if not Media(partial).video:
+            raise VideoError("there is no picture in that part of the video")
     report(target, f", {clock(args.start)} to {clock(end)}")
     tracks = media.length([media.video, *media.audio])
     check_length(target, min(end, tracks or end) - args.start)

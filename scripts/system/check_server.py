@@ -21,6 +21,14 @@ def percent(text):
     return value
 
 
+def load_limit(text):
+    """Parse a load from 0, for argparse. Refuses nan, which no load would ever reach."""
+    value = float(text)
+    if not 0 <= value < float("inf"):
+        raise ValueError
+    return value
+
+
 def find_mounts(text):
     """Return the folders where real disks are mounted, one per disk, from the text of /proc/mounts."""
     mounts = {}
@@ -113,7 +121,7 @@ def main():
                         help="a disk this full is a problem (default: 85)")
     parser.add_argument("--memory", type=percent, default=90, metavar="PERCENT",
                         help="this much memory or swap in use is a problem (default: 90)")
-    parser.add_argument("--load", type=float, default=1.5, metavar="NUMBER",
+    parser.add_argument("--load", type=load_limit, default=1.5, metavar="NUMBER",
                         help="this much load per processor core for 15 minutes is a problem (default: 1.5)")
     parser.add_argument("--service", action="append", default=[], metavar="NAME",
                         help="a service that must be running, such as nginx; can be repeated")

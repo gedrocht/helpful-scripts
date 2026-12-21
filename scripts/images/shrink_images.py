@@ -108,7 +108,7 @@ def main():
     parser.add_argument("--quality", type=number(1, 95, int), default=82,
                         help="for JPEG and WebP; lower is smaller (default: 82)")
     parser.add_argument("--format", choices=["jpg", "png", "webp"], help="convert to this type (default: keep)")
-    run_each(parser.parse_args(), shrink)
+    run_each(parser.parse_args(), shrink, label="-small")
 
 
 if __name__ == "__main__":

@@ -153,5 +153,23 @@ class SharedBehaviorTest(VideoScriptTest):
                 self.assertEqual([p.name for p in self.dir.iterdir()], ["big.mp4"])
 
 
+    def test_a_second_run_skips_the_results_of_the_first(self):
+        for script, extra, ending in (("change_speed.py", [2], "-2x"), ("level_audio.py", [], "-leveled"),
+                                      ("compress_video.py", ["--size", 90], "-compressed")):
+            with self.subTest(script):
+                shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
+                self.run_script(script, *extra, "a.mp4")
+                result = f"a{ending}.mp4"
+                self.assertIn(f"Skipped {result}", self.run_script(script, *extra, "a.mp4", result, ok=False))
+                self.assertEqual(self.names(), [result, "a.mp4"])
+                (self.dir / result).unlink()
+
+    def test_a_result_given_by_itself_is_converted(self):
+        shutil.copy(str(self.clip), str(self.dir / "a-leveled.mp4"))
+        self.run_script("change_speed.py", 2, "a-leveled.mp4")
+        self.run_script("change_speed.py", 3, "a-leveled-2x.mp4")
+        self.assertIn("a-leveled-2x-3x.mp4", self.names())
+
+
 if __name__ == "__main__":
     unittest.main()

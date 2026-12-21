@@ -20,5 +20,12 @@ class PreviewSheetTest(VideoScriptTest):
         self.assertIn("no video", self.run_script("preview_sheet.py", self.tone, ok=False))
 
 
+    def test_refuses_a_sheet_that_is_too_big_for_jpeg(self):
+        source = self.dir / "tall.mkv"
+        ffmpeg("-f", "lavfi", "-i", "color=red:s=90x160:d=1", source)
+        options = ["--columns", 1, "--rows", 20, "--width", 1920]
+        self.assertIn("JPEG allows 65500", self.run_script("preview_sheet.py", source, *options, ok=False))
+
+
 if __name__ == "__main__":
     unittest.main()

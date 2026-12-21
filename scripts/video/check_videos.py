@@ -7,12 +7,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-from video_common import Media, VideoError, clock, note, run
+from video_common import Media, VideoError, clock, note, require, run
 
 VIDEOS = set("mp4 m4v mov mkv webm avi mpg mpeg ts m2ts mts wmv flv 3gp ogv vob".split())
 TAIL = 10  # seconds that --quick plays, from the end
 # ffmpeg says these about the timing of videos that play fine.
 HARMLESS = re.compile(r"non[- ]monoton|Last message repeated|Queue input is backward in time", re.I)
+
+
+def path_argument(text):
+    """Argparse type for a path. Refuses an empty one, which Path takes for the current folder."""
+    if not text:
+        raise argparse.ArgumentTypeError("the name is empty (use . for the current folder)")
+    return Path(text)
 
 
 def find_videos(paths):
@@ -36,12 +43,17 @@ def find_videos(paths):
 
 
 def find_damage(path, quick=False):
-    """Return what is wrong with a video, or None if it plays to the end without errors."""
+    """Return what is wrong with a video, or None if it plays to the end without errors.
+
+    Raise VideoError if it can't be checked, such as a file that isn't a video or that may not be read.
+    """
     try:
         media = Media(path)
-        media.need_video()
     except VideoError as error:
-        return str(error)
+        if "ffmpeg can't read" in str(error):
+            return str(error)
+        raise
+    media.need_video()
     # Subtitles can run on after the picture and sound, so the length of the whole file isn't used if there is another.
     expected = media.length([media.video, *media.audio])
     start = ["-ss", str(expected - TAIL)] if quick and expected and expected > TAIL else []
@@ -73,28 +85,35 @@ def find_damage(path, quick=False):
 
 
 def check(args):
-    """Check every video and print the damaged ones. Exit with code 1 if there are any."""
+    """Check every video and print the damaged ones. Exit with 1 if there are any or one can't be checked."""
+    require("ffmpeg")
     videos = find_videos(args.paths)
     if not videos:
         raise VideoError("no videos found")
-    damaged = 0
+    damaged = skipped = 0
     for index, path in enumerate(videos, 1):
         if sys.stderr.isatty():
             note(f"[{index}/{len(videos)}] {path}")
-        problem = find_damage(path, args.quick)
+        try:
+            problem = find_damage(path, args.quick)
+        except (VideoError, OSError) as error:
+            print(f"SKIPPED {path}: {error}", flush=True)
+            skipped += 1
+            continue
         if problem:
             print(f"DAMAGED {path}: {problem}", flush=True)
             damaged += 1
         elif args.all:
             print(f"ok      {path}", flush=True)
-    print(f"{len(videos)} video(s) checked, {damaged} damaged.")
-    if damaged:
+    print(f"{len(videos) - skipped} video(s) checked, {damaged} damaged"
+          + (f", {skipped} could not be checked." if skipped else "."))
+    if damaged or skipped:
         sys.exit(1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("paths", nargs="+", type=Path, metavar="path", help="videos, or folders to look through")
+    parser.add_argument("paths", nargs="+", type=path_argument, metavar="path", help="videos, or folders to look through")
     parser.add_argument("--quick", action="store_true",
                         help=f"only play the last {TAIL} seconds; finds cut-off files, not damage in the middle")
     parser.add_argument("--all", action="store_true", help="also list the videos that are fine")
