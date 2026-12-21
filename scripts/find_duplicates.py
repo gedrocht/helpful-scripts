@@ -19,18 +19,25 @@ def file_hash(path):
 def find_duplicates(folder, min_size=1):
     """Return groups (lists of paths) of identical files, most wasted space first."""
     by_size = defaultdict(list)
-    for root, _, names in os.walk(folder):
+    seen = set()
+
+    def skipped_folder(err):
+        print(f"skipped {err.filename}: {err}", file=sys.stderr)
+
+    for root, _, names in os.walk(folder, onerror=skipped_folder):
         for name in names:
             path = Path(root, name)
             try:
                 if path.is_symlink() or not path.is_file():
                     continue
-                size = path.stat().st_size
+                info = path.stat()
             except OSError as err:
                 print(f"skipped {path}: {err}", file=sys.stderr)
                 continue
-            if size >= min_size:
-                by_size[size].append(path)
+            # Hard links are one file under several names, so they waste no space.
+            if info.st_size >= min_size and (info.st_dev, info.st_ino) not in seen:
+                seen.add((info.st_dev, info.st_ino))
+                by_size[info.st_size].append(path)
 
     groups = []
     for size, paths in by_size.items():
@@ -53,6 +60,7 @@ def main():
     parser.add_argument("--min-size", type=int, default=1, metavar="BYTES",
                         help="ignore files smaller than this (default: 1)")
     args = parser.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")  # don't crash on unusual file names
     if not args.folder.is_dir():
         parser.error(f"not a folder: {args.folder}")
     groups = find_duplicates(args.folder, args.min_size)

@@ -22,6 +22,10 @@ On Windows, use `python` instead of `python3`. Run any script with `--help` to s
 
 `bulk_rename.py` and `tidy_folder.py` show a preview first. Run the same command with `--apply` at the end to make the changes.
 
+If the text to find starts with a dash, put `--` before the folder, and any options before that: `bulk_rename.py --apply -- ~/Pictures/trip -copy ""`.
+
+`backup_folder.py` stops with an error if it can't read something. It doesn't follow links to other folders, and lists any that it leaves out.
+
 ## Adding a script
 
 Put it in `scripts/`, start it with a one-line description, and give it a `--help` option. A script that changes or moves files should preview by default. Add a test in `tests/` and a row to the table above, then run:
