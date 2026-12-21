@@ -36,6 +36,12 @@ class BackupFolderTest(ScriptTest):
         [target] = self.backups.iterdir()
         self.assertIn(f"Saved {target}", text)
 
+    def test_unusual_names_do_not_crash_output(self):
+        folder = self.dir / "\u65e5"
+        folder.mkdir()
+        self.run_script("backup_folder.py", folder, self.backups, env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+
     def test_refuses_to_write_inside_source(self):
         for destination in (self.dir, self.dir / "backups"):
             with self.subTest(destination), self.assertRaises(ValueError):

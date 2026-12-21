@@ -103,6 +103,11 @@ class BulkRenameTest(ScriptTest):
         self.run_script("bulk_rename.py", self.dir, "JPG", "jpg", "--apply")
         self.assertEqual([p.name for p in self.dir.iterdir()], ["photo.jpg"])
 
+    def test_unusual_names_do_not_crash_output(self):
+        self.make({"\u65e51": "1"})
+        self.run_script("bulk_rename.py", self.dir, "1", "2", "--apply", env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(self.names(), ["\u65e52"])
+
     def test_accepts_text_starting_with_dash(self):
         self.make({"a-copy.txt": "1"})
         self.run_script("bulk_rename.py", "--apply", "--", self.dir, "-copy", "")

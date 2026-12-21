@@ -1,12 +1,14 @@
 import argparse
 import contextlib
 import io
+import os
+import signal
 import unittest
 from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest
+from tests.helpers import ScriptTest, needs_symlinks
 from tests.video.media import VideoScriptTest, ffmpeg
 
 import video_common
@@ -162,6 +164,24 @@ class OutputTest(ScriptTest):
             with self.subTest(name), self.assertRaisesRegex(VideoError, message), \
                     safe_output(self.dir / name, [self.dir / "source.mp4"], overwrite):
                 self.fail("the script would have gone ahead")
+
+    @needs_symlinks
+    def test_a_broken_link_needs_overwrite_too(self):
+        (self.dir / "a.mp4").symlink_to("missing")
+        with self.assertRaisesRegex(VideoError, "already exists"), safe_output(self.dir / "a.mp4", [], False):
+            self.fail("the script would have gone ahead")
+
+    @unittest.skipUnless(os.name == "posix", "needs Unix signals")
+    def test_nohup_keeps_a_job_running(self):
+        for name in ("SIGHUP", "SIGTERM"):
+            number = getattr(signal, name)
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)  # what nohup does
+        # Standard output may be replaced by the test runner, so leave it out of this.
+        with mock.patch("sys.stdout"), mock.patch("sys.stderr"):
+            video_common.prepare()
+        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), video_common.stop)
 
     def test_missing_tool_says_how_to_install_it(self):
         with self.assertRaisesRegex(VideoError, "sudo apt install some-package"):
