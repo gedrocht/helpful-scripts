@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -22,6 +23,23 @@ class TidyFolderTest(ScriptTest):
         self.assertEqual(self.names(), ["Images/photo (1).JPG", "Images/photo.JPG", "Other/mystery"])
         self.assertEqual((self.dir / "Images" / "photo.JPG").read_text(), "old")
 
+    def test_a_numbered_name_never_replaces_a_file_in_the_same_run(self):
+        # "x.jpg" has to become "x (2).jpg", because "x (1).jpg" is on its way to the same folder.
+        self.make({"x (1).jpg": "1", "x.jpg": "2", "Images/x.jpg": "3"})
+        self.run_script("tidy_folder.py", self.dir, "--apply")
+        self.assertEqual(sorted(p.read_text() for p in (self.dir / "Images").iterdir()), ["1", "2", "3"])
+
+    @needs_symlinks
+    def test_never_replaces_a_broken_link(self):
+        self.make({"a.jpg": "1", "Images/b.jpg": "2"})
+        (self.dir / "Images" / "a.jpg").symlink_to("missing")
+        self.assertEqual([new.name for _, new in plan_moves(self.dir)], ["a (1).jpg"])
+
+    def test_unusual_names_do_not_crash_output(self):
+        self.make({"\u65e5.jpg": "1"})
+        self.run_script("tidy_folder.py", self.dir, "--apply", env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertEqual(self.names(), ["Images/\u65e5.jpg"])
+
     def test_every_listed_type_goes_to_its_folder(self):
         expected = {f"x.{ending}": name for name, endings in CATEGORIES.items() for ending in endings.split()}
         self.make(dict.fromkeys(expected, "1"))
@@ -43,7 +61,9 @@ class TidyFolderTest(ScriptTest):
 
     @needs_symlinks
     def test_leaves_links(self):
-        (self.dir / "link.jpg").symlink_to("missing")
+        self.make({"folder/real.jpg": "1"})
+        (self.dir / "link.jpg").symlink_to("folder/real.jpg")
+        (self.dir / "broken.jpg").symlink_to("missing")
         self.assertEqual(plan_moves(self.dir), [])
 
     def test_source_must_be_a_folder(self):
