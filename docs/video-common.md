@@ -4,7 +4,7 @@
 
 ## The path of one file
 
-1. `run_each` calls the script's own function for each input, or `run` calls it once. Both turn a `VideoError` into a one-line message.
+1. `run_each` calls the script's own function for each input, without those that `label` marks as earlier results, or `run` calls it once. Both turn a `VideoError` into a one-line message.
 2. `Media` asks ffprobe what is in the file.
 3. `choose_output` picks the output name, and `require_type` checks its extension.
 4. `safe_output` gives the script a temporary path beside the output.

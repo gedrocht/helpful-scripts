@@ -4,6 +4,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -87,7 +88,9 @@ class Media:
         """Read the file with ffprobe. Raise VideoError if it is missing or unreadable."""
         self.path = Path(path)
         if not self.path.is_file():
-            raise VideoError(f"file not found: {path}")
+            raise VideoError(f"{path} is a folder" if self.path.is_dir() else f"file not found: {path}")
+        if not os.access(self.source, os.R_OK):
+            raise VideoError("you don't have permission to read this file")
         require("ffmpeg")
         require("ffprobe", "ffmpeg")
         result = subprocess.run(
@@ -96,6 +99,9 @@ class Media:
         if result.returncode:
             raise VideoError("ffmpeg can't read this file")
         data = json.loads(result.stdout.decode("utf-8", "replace"))
+        # ffmpeg can play text files, as a video of the text.
+        if data.get("format", {}).get("format_name") == "tty":
+            raise VideoError("this is a text file")
         streams = data.get("streams", [])
         self.audio = [s for s in streams if s.get("codec_type") == "audio"]
         self.subtitles = [s for s in streams if s.get("codec_type") == "subtitle"]
@@ -207,6 +213,11 @@ def note(text):
     print(text, file=sys.stderr, flush=True)
 
 
+def option(value):
+    """Turn an ffmpeg option into text. Python writes small numbers as 1e-05, which ffmpeg doesn't take for a time."""
+    return f"{value:.6f}" if isinstance(value, float) else str(value)
+
+
 def ffmpeg(*args):
     """Run ffmpeg. Shows progress only on a terminal, so cron logs stay clean."""
     # -nostdin stops ffmpeg from swallowing keystrokes or a shell loop's input.
@@ -216,7 +227,7 @@ def ffmpeg(*args):
     # The last argument is the output. ffmpeg 4.2 gives up with "Too many packets buffered" if one track starts
     # much later than another, unless it may hold more of them.
     *options, output = args
-    command += [*map(str, options), "-max_muxing_queue_size", "9999", str(output)]
+    command += [*map(option, options), "-max_muxing_queue_size", "9999", str(output)]
     if subprocess.run(command).returncode:
         raise VideoError("ffmpeg failed (see the messages above)")
 
@@ -333,13 +344,33 @@ def run(action):
         sys.exit("Stopped.")
 
 
-def run_each(args, action):
-    """Run action(path, args) on every input. One bad file doesn't stop the rest, but the exit code is then 1."""
+def without_results(paths, label):
+    """Leave out files that an earlier run made from another one of these paths, and say so.
+
+    label is a regular expression for what the script adds to names. Without this, a second run on *.mp4 would
+    also convert the results of the first.
+    """
+    originals = {(path.parent, path.stem) for path in paths}
+    kept = []
+    for path in paths:
+        match = re.fullmatch(f"(.+)(?:{label})", path.stem, re.S)
+        if match and (path.parent, match[1]) in originals:
+            note(f"Skipped {path}, because it looks like an earlier result. To convert it too, give it by itself.")
+        else:
+            kept.append(path)
+    return kept
+
+
+def run_each(args, action, label=None):
+    """Run action(path, args) on every input. One bad file doesn't stop the rest, but the exit code is then 1.
+
+    With a label, earlier results among the inputs are skipped. See without_results.
+    """
     prepare()
     if args.output and len(args.inputs) > 1 and not args.output.is_dir():
         sys.exit("Error: with several files, --output must be an existing folder")
     failed = 0
-    for path in args.inputs:
+    for path in without_results(args.inputs, label) if label else args.inputs:
         try:
             action(path, args)
         except (VideoError, OSError) as error:

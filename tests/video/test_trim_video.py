@@ -27,5 +27,15 @@ class TrimVideoTest(VideoScriptTest):
         self.assertEqual(self.names(), [])
 
 
+    def test_refuses_a_result_without_a_picture(self):
+        text = self.run_script("trim_video.py", self.clip, "--start", 5.9999, "--exact", "-o", "a.mp4", ok=False)
+        self.assertIn("no picture in that part", text)
+        self.assertEqual(self.names(), [])
+
+    def test_accepts_tiny_times(self):
+        # Python writes this number as 1e-05, which ffmpeg refuses.
+        self.run_script("trim_video.py", self.clip, "--start", "0.00001", "--exact", "-o", "a.mp4")
+
+
 if __name__ == "__main__":
     unittest.main()

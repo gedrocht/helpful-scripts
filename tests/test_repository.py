@@ -7,8 +7,8 @@ import unittest
 from tests.helpers import ROOT, SCRIPTS
 
 EVERY_FILE = sorted(SCRIPTS.rglob("*.py"))
-SHARED = {"video_common.py"}  # code that scripts import, not a script
-COMMANDS = [path for path in EVERY_FILE if path.name not in SHARED]
+# Files with names that end in _common hold code that scripts import.
+COMMANDS = [path for path in EVERY_FILE if not path.stem.endswith("_common")]
 
 
 class RepositoryTest(unittest.TestCase):

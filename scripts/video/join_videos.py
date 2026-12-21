@@ -28,7 +28,12 @@ def join(args):
     """Join all the inputs into one file, sized like the first."""
     if len(args.inputs) < 2:
         raise VideoError("give at least two videos")
-    clips = [Media(path) for path in args.inputs]
+    clips = []
+    for path in args.inputs:
+        try:
+            clips.append(Media(path))
+        except VideoError as error:
+            raise VideoError(f"{path}: {error}") from None
     for clip in clips:
         if not clip.video:
             raise VideoError(f"there is no video in {clip.path}")

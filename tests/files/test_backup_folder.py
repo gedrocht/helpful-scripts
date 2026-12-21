@@ -1,12 +1,18 @@
 import contextlib
 import io
 import os
+import shutil
+import signal
+import subprocess
+import sys
 import unittest
 import zipfile
 from datetime import datetime
+from pathlib import Path
 from unittest import mock
 
-from tests.helpers import ScriptTest, lock, needs_locks, needs_symlinks
+from tests.helpers import SCRIPTS, ScriptTest, lock, needs_locks, needs_signals, needs_symlinks, signal_when, \
+    start_listening
 
 from backup_folder import backup
 
@@ -95,6 +101,94 @@ class BackupFolderTest(ScriptTest):
                     unlock()
                 self.assertIn("Backup failed", text)
                 self.assertEqual(list(self.backups.iterdir()), [])
+
+
+    @unittest.skipUnless(os.name == "posix", "Windows has no such permissions")
+    def test_only_the_owner_can_read_a_backup(self):
+        self.make({"key": "secret"})
+        old = os.umask(0)  # the most generous setting
+        try:
+            target = backup(self.dir, self.backups, NOW)
+        finally:
+            os.umask(old)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+
+    @needs_signals
+    def test_leaves_nothing_behind_when_killed(self):
+        (self.dir / "big").write_bytes(os.urandom(1_000_000) * 60)
+
+        def half_done():
+            return any(path.stat().st_size > 1_000_000 for path in self.backups.glob("*.partial"))
+
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(number):
+                process = subprocess.Popen([sys.executable, str(SCRIPTS / "files" / "backup_folder.py"), str(self.dir),
+                                            str(self.backups)], stderr=subprocess.PIPE, preexec_fn=start_listening)
+                code, errors = signal_when(process, half_done, number)
+                self.assertEqual((code, errors), (1, "Backup stopped. Nothing was saved.\n"))
+                self.assertEqual(list(self.backups.iterdir()), [])
+
+    def test_two_backups_never_write_to_one_file(self):
+        self.make({"a.txt": "hello"})
+        self.backups.mkdir()
+        other = self.backups / "work_2026-01-02_030405.zip.partial"
+        other.write_text("being written")
+        with self.assertRaises(FileExistsError):
+            backup(self.dir, self.backups, NOW)
+        self.assertEqual(other.read_text(), "being written")
+
+    def backup_with_surprise(self, name, surprise):
+        """Back up while something happens just before the file with this name is added. Return the notes."""
+        write = zipfile.ZipFile.write
+
+        def write_after_surprise(archive, path, *args):
+            if Path(path).name == name:
+                surprise()
+            return write(archive, path, *args)
+
+        with mock.patch.object(zipfile.ZipFile, "write", write_after_surprise), \
+                contextlib.redirect_stderr(io.StringIO()) as errors:
+            backup(self.dir, self.backups, NOW)
+        return errors.getvalue()
+
+    def test_carries_on_if_files_are_deleted_meanwhile(self):
+        self.make({"a.log": "1", "b.log": "2", "c.log": "3", "sub/d.log": "4"})
+
+        def clean_up():
+            (self.dir / "a.log").unlink()
+            (self.dir / "b.log").unlink()
+            shutil.rmtree(str(self.dir / "sub"))
+
+        notes = self.backup_with_surprise(self.dir.name, clean_up)
+        self.assertEqual(notes.count("removed during the backup"), 3, notes)
+        with zipfile.ZipFile(self.backups / "work_2026-01-02_030405.zip") as archive:
+            self.assertEqual([name for name in archive.namelist() if name.endswith(".log")], ["work/c.log"])
+
+    def test_fails_if_the_whole_folder_disappears(self):
+        self.make({"a.log": "1"})
+        with self.assertRaisesRegex(FileNotFoundError, "removed during the backup"):
+            self.backup_with_surprise("a.log", lambda: shutil.rmtree(str(self.dir)))
+        self.assertEqual(list(self.backups.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "linux", "only Linux allows such names")
+    def test_stores_names_that_are_not_unicode(self):
+        self.make({"caf%E9.txt": "other"})
+        folder = os.fsencode(self.dir) + b"/d\xe9p\xf4t"
+        os.mkdir(folder)
+        for path, text in ((os.fsencode(self.dir) + b"/caf\xe9.txt", "1"), (folder + b"/\xff.txt", "2")):
+            with open(path, "w") as file:
+                file.write(text)
+        text = self.run_script("backup_folder.py", self.dir, self.backups)
+        self.assertIn("stored as caf%E9.txt_", text)
+        [target] = self.backups.iterdir()
+        with zipfile.ZipFile(target) as archive:
+            for name, expected in (("caf%E9.txt", b"other"), ("caf%E9.txt_", b"1"), ("d%E9p%F4t/%FF.txt", b"2")):
+                self.assertEqual(archive.read(f"work/{name}"), expected)
+
+    def test_refuses_an_empty_name(self):
+        for args in (("", self.backups), (self.dir, "")):
+            self.assertIn("name is empty", self.run_script("backup_folder.py", *args, ok=False))
+        self.assertEqual(self.names(), [])
 
 
 if __name__ == "__main__":

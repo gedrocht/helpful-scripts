@@ -15,7 +15,7 @@ cd helpful-scripts
 
 The repository is private, so git asks for your GitHub user name and password. GitHub doesn't accept your normal password there: paste a [personal access token](https://github.com/settings/tokens) that can read this repository instead. To get later changes, run `git pull` in the folder.
 
-You can copy a file script anywhere and run it by itself. The video scripts need `video_common.py` in the same folder.
+To copy a script somewhere else, take the shared code in its folder along: `files_common.py` for the file scripts and `video_common.py` for the video scripts.
 
 ## Run a script
 
