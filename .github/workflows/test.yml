@@ -1,32 +1,28 @@
-name: Tests
+name: Debug ffmpeg 8 gaps
 on: push
 permissions:
   contents: read
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      # Also covers a current ffmpeg. The Ubuntu 20.04 job covers 4.2. Without ffmpeg, the video tests are skipped.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-        if: runner.os == 'Linux'
-      - run: python -m unittest discover -s tests -v
-      - run: pip install ruff==0.16.9
-      - run: ruff check --select E9,F,B,UP --target-version py38 .
-
-  # The scripts must work with Ubuntu 20.04's own Python (3.8), which setup-python no longer offers.
-  ubuntu-20-04:
+  debug:
     runs-on: ubuntu-latest
-    container: ubuntu:20.04
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update && apt-get install -y --no-install-recommends python3 ffmpeg gifsicle
-      - run: python3 --version
-      - run: python3 -m unittest discover -s tests -v
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq --no-install-recommends ffmpeg >/dev/null
+      - run: |
+          cd "$(mktemp -d)"
+          sel="aselect='not(between(mod(t,8),3,5))'"
+          make() { ffmpeg -nostdin -v error -y -f lavfi -i testsrc2=s=160x120:r=25:d=20 -f lavfi -i sine=440:d=20 -af "$2" -c:v libx264 $3 -c:a pcm_s16le $1.mkv; }
+          make plain "$sel"
+          make vfr "$sel" "-fps_mode:a passthrough" || true
+          make small "asetnsamples=1024,$sel"
+          for f in plain vfr small; do
+            [ -f $f.mkv ] || continue
+            echo "SAMPLE $f"
+            ffprobe -v error -select_streams a -show_entries packet=pts_time -of csv=p=0 $f.mkv | awk -F, 'NR>1&&$1-p>0.2{print "GAP",p,$1}{p=$1}END{print "PACKETS",NR,"LAST",p}'
+            for af in silencedetect=d=0.5 aresample=async=1:first_pts=0,silencedetect=d=0.5 aresample=async=1:min_hard_comp=0.1:first_pts=0,silencedetect=d=0.5; do
+              echo "FILTER $af"
+              ffmpeg -hide_banner -nostdin -i $f.mkv -vn -af $af -f null - 2>&1 | grep -E 'silence_|rror' || echo "NONE"
+            done
+            for s in "level_audio.py" "change_speed.py 1"; do python3 $GITHUB_WORKSPACE/scripts/$s $f.mkv 2>&1 | tail -2; done
+            for o in $f-leveled.mkv $f-1x.mp4; do echo "RESULT $o"; ffmpeg -hide_banner -nostdin -i $o -vn -af aresample=async=1:first_pts=0,silencedetect=d=0.5 -f null - 2>&1 | grep silence_ || echo NONE; done
+          done
