@@ -72,6 +72,11 @@ class WebsiteTest(unittest.TestCase):
                     if anchor:
                         self.assertIn(anchor, next(p for f, p in self.pages.items() if f.samefile(target)).names)
 
+    def test_only_links_to_our_own_pages_are_changed(self):
+        text = "# T\n\n[a](files/a.md#b) [c](https://example.com/README.md)"
+        self.assertEqual(re.findall('href="([^"]+)"', self.builder.render(text)[1]),
+                         ["files/a.html#b", "https://example.com/README.md"])
+
     def test_nothing_is_loaded_from_elsewhere(self):
         for path, page in self.pages.items():
             for name in page.loads:

@@ -37,9 +37,10 @@ def slug(text, _separator=None):
 
 
 def fix_link(match):
-    """Turn a link to a .md file into one to the web page made from it."""
-    link = re.sub(r"\.md(?=#|$)", ".html", match[1])
+    """Turn a link to a .md file in docs/ into one to the web page made from it."""
+    link = match[1]
     if ":" not in link:
+        link = re.sub(r"\.md(?=#|$)", ".html", link)
         link = re.sub(r"(^|/)(README|overview)\.html", r"\1index.html", link)
     return f'href="{link}"'
 

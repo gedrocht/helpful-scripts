@@ -27,7 +27,7 @@ The system scripts share nothing, so each one works by itself.
 
 ## Two patterns
 
-**Scripts that change files make a plan first.** `tidy_folder.py`, for example, has a function `plan_moves` that returns a list of old and new names. It refuses to make a plan that would overwrite anything. Without `--apply` the list is only printed. With `--apply`, the same list is carried out, so what you saw is what happens.
+**Scripts that change files make a plan first.** `tidy_folder.py`, for example, has a function `plan_moves` that returns a list of old and new names. A plan never overwrites a file. Without `--apply` the list is only printed. With `--apply`, the script makes the list again and carries it out, so what you saw is what happens, unless the files changed in between.
 
 **Scripts that make files write to a temporary name.** The result is renamed to its real name when it is complete, and deleted if anything goes wrong. So a file with the right name is a finished file. [How the video scripts work](video-common.md) follows one file through all the steps.
 

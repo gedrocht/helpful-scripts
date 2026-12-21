@@ -17,7 +17,8 @@ Scripts that make something new, such as a smaller video, skip the preview. They
 ## What happens to your files
 
 - **Nothing is moved, renamed or deleted without `--apply`.** Only four scripts can do that at all: [tidy_folder](files/tidy_folder.md), [bulk_rename](files/bulk_rename.md), [prune_backups](files/prune_backups.md) and [sort_photos](images/sort_photos.md).
-- **Originals are never replaced.** A script that converts something saves a new file.
+- **A file is only replaced if you add `--overwrite`.** Scripts that convert something then replace any file that already has the name of the result, but never one of the originals you gave them.
+- **Originals are kept.** A script that converts something saves a new file.
 - **Nothing is half finished.** A result gets its real name only when it is complete.
 - **Nothing leaves your computer.** The scripts don't use the internet, and they don't collect anything.
 
