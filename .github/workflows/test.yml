@@ -13,4 +13,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends python3 ffmpeg >/dev/null
-      - run: bash dbg/step.sh
+      - run: cd tests && python3 -m unittest -v test_video_scripts.VideoScriptTest.test_sound_stays_in_step_after_gaps

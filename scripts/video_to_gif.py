@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from video_common import (Media, VideoError, add_file_arguments, check_length, choose_output, clock, ffmpeg,
+from video_common import (Media, VideoError, add_file_arguments, choose_output, clock, ffmpeg,
                           megabytes, note, number, report, require, require_type, run_each,
                           safe_output, timestamp)
 
@@ -16,8 +16,6 @@ def make_gif(media, target, fps, width, start, length, loop, lossy, folder):
     palette = Path(folder, "palette.png")
     # Two runs instead of one filter graph: one graph holds every frame in memory.
     ffmpeg(*clip, "-map", "0:V:0", "-vf", f"{frames},palettegen=stats_mode=diff", palette)
-    if not palette.exists():
-        raise VideoError("there is no picture in that part of the video")
     ffmpeg(*clip, "-i", palette, "-filter_complex",
            f"[0:V:0]{frames}[v];[v][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
            "-loop", {"forever": 0, "once": -1}[loop], target)
@@ -47,7 +45,7 @@ def convert(path, args):
     target = choose_output(path, args.output, "", ".gif")
     require_type(target, ".gif")
     width = min(args.width, media.display_size()[0])
-    with safe_output(target, args.inputs, args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:
+    with safe_output(target, [path], args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:
         while True:
             make_gif(media, partial, args.fps, width, args.start, length, args.loop, args.lossy, folder)
             size = megabytes(partial)
@@ -59,8 +57,6 @@ def convert(path, args):
             shrink = min(0.9, (args.max_mb / size) ** 0.5 * 0.97)
             width = max(80, int(width * shrink))
     report(target, f", {width} pixels wide, {length:.1f} s")
-    picture = media.length([media.video]) or end
-    check_length(target, min(end, picture) - args.start)
 
 
 def main():

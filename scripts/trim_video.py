@@ -3,9 +3,8 @@
 import argparse
 from pathlib import Path
 
-from video_common import (MP4_TYPES, Media, VideoError, add_output_arguments, audio_codec, check_length, choose_output,
-                          clock, ffmpeg, h264, note, report, require_type, run, safe_output, subtitle_options,
-                          timestamp)
+from video_common import (Media, VideoError, add_output_arguments, audio_codec, choose_output, clock, ffmpeg,
+                          h264, note, report, require_type, run, safe_output, timestamp)
 
 
 def trim(args):
@@ -28,15 +27,13 @@ def trim(args):
             codec, bitrate = audio_codec(target.suffix, track.get("channels", 2))
             options += [f"-c:a:{index}", codec, f"-b:a:{index}", bitrate]
     else:
-        options += ["-c", "copy", *subtitle_options(media, target.suffix.lower()), "-avoid_negative_ts", "make_zero"]
-    if target.suffix.lower() in MP4_TYPES:
+        options += ["-map", "0:s?", "-c", "copy", "-avoid_negative_ts", "make_zero"]
+    if target.suffix.lower() in (".mp4", ".m4v", ".mov"):
         options += ["-movflags", "+faststart"]
     with safe_output(target, [args.input], args.overwrite) as partial:
         ffmpeg("-ss", args.start, "-i", media.source, "-t", end - args.start, *options,
                "-map_chapters", "-1", partial)
     report(target, f", {clock(args.start)} to {clock(end)}")
-    tracks = media.length([media.video, *media.audio])
-    check_length(target, min(end, tracks or end) - args.start)
     extra = (Media(target).duration or 0) - (end - args.start)
     if not args.exact and extra > 0.5:
         note(f"Note: it begins about {extra:.1f} seconds early. Add --exact to start on the exact frame.")

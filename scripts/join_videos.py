@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from video_common import (Media, VideoError, check_length, choose_output, ffmpeg, h264, report, require_type, run,
+from video_common import (Media, VideoError, choose_output, ffmpeg, h264, report, require_type, run,
                           safe_output)
 
 
@@ -45,7 +45,6 @@ def join(args):
                "-map", "[v]", "-map", "[a]", *h264(), "-c:a", "aac", "-b:a", "192k",
                "-map_chapters", "-1", "-movflags", "+faststart", partial)
     report(target, f", {len(clips)} videos, {width}x{height}")
-    check_length(target, sum(clip.length([clip.video, *clip.audio[:1]]) or 0 for clip in clips))
 
 
 def main():

@@ -30,7 +30,7 @@ def sheet(path, args):
     require_type(target, ".jpg", ".jpeg", ".png")
     count = args.columns * args.rows
     times = [duration * (index + 0.5) / count for index in range(count)]
-    with safe_output(target, args.inputs, args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:
+    with safe_output(target, [path], args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:
         for index, moment in enumerate(times):
             frame = Path(folder, f"{index:04}.png")
             save_frame(media, moment, args.width, frame)

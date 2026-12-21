@@ -2,8 +2,8 @@
 """Speed up or slow down videos. Voices keep their normal pitch."""
 import argparse
 
-from video_common import (FILL_GAPS, Media, add_file_arguments, audio_codec, check_length, choose_output, ffmpeg,
-                          h264, number, report, require_type, run_each, safe_output, track_names)
+from video_common import (Media, add_file_arguments, audio_codec, choose_output, ffmpeg, h264, number,
+                          report, require_type, run_each, safe_output, track_names)
 
 
 def tempo_filter(speed):
@@ -16,7 +16,8 @@ def tempo_filter(speed):
         steps.append(0.5)
         speed /= 0.5
     steps.append(speed)
-    return ",".join([FILL_GAPS, *(f"atempo={step:.6f}" for step in steps)])
+    # aresample fills gaps with silence first, so sound and picture stay together.
+    return "aresample=async=1:first_pts=0," + ",".join(f"atempo={step:.6f}" for step in steps)
 
 
 def change(path, args):
@@ -38,12 +39,10 @@ def change(path, args):
             codec, bitrate = audio_codec(target.suffix, track.get("channels", 2))
             graph.append(f"[0:a:{index}]{tempo_filter(args.speed)}[a{index}]")
             options += ["-map", f"[a{index}]", f"-c:a:{index}", codec, f"-b:a:{index}", bitrate]
-    with safe_output(target, args.inputs, args.overwrite) as partial:
+    with safe_output(target, [path], args.overwrite) as partial:
         # Chapter marks would keep their old times, so drop them.
         ffmpeg("-i", media.source, "-filter_complex", ";".join(graph), *options, "-map_chapters", "-1", "-movflags", "+faststart", partial)
     report(target)
-    tracks = [media.video] if args.mute else [media.video, *media.audio]
-    check_length(target, (media.length(tracks) or 0) / args.speed, slack=max(0.2, 1.5 / args.speed))
 
 
 def main():

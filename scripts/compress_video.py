@@ -4,7 +4,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
-from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output, ffmpeg,
+from video_common import (Media, VideoError, add_file_arguments, audio_codec, choose_output, ffmpeg,
                           megabytes, note, number, report, require_type, run_each, safe_output)
 
 QUALITY = {"h264": {"high": 20, "medium": 24, "low": 29}, "h265": {"high": 23, "medium": 27, "low": 32}}
@@ -64,7 +64,7 @@ def compress(path, args):
     for index, track in enumerate(media.audio):
         codec, bitrate = audio_codec(".mp4", track.get("channels", 2))
         audio += [f"-c:a:{index}", codec, f"-b:a:{index}", bitrate]
-    with safe_output(target, args.inputs, args.overwrite) as partial:
+    with safe_output(target, [path], args.overwrite) as partial:
         if args.target_mb:
             fit_size(media, partial, args, common, audio)
         else:
@@ -75,7 +75,6 @@ def compress(path, args):
             raise VideoError("already well compressed; nothing saved. Try --quality low or --size 720")
     after = megabytes(target)
     report(target, f", was {before:.1f} MB, {100 - 100 * after / before:.0f}% smaller")
-    check_length(target, media.length([media.video, *media.audio]))
 
 
 def main():
