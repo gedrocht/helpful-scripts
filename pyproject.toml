@@ -8,7 +8,7 @@ select = ["E9", "F", "B", "UP"]
 
 [tool.coverage.run]
 branch = true
-source = ["scripts"]
+source = ["scripts", "webapp"]
 # The tests start most scripts as separate programs.
 patch = ["subprocess"]
 

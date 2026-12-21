@@ -4,6 +4,8 @@ Small command-line scripts for everyday chores with files, video, audio, images 
 
 **The documentation is easiest to read on [its website](https://gedrocht.github.io/helpful-scripts/).**
 
+To run them from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md).
+
 ### File scripts
 
 These are in `scripts/files/`.

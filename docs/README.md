@@ -7,6 +7,7 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 ## Using the scripts
 
 - [Getting started](getting-started.md): installing, running a script, and running one on a server or on a schedule
+- [The web app](web-app.md): running the scripts from a browser, also from other computers on the network
 - [Problems and fixes](troubleshooting.md): what the error messages mean
 - [Words explained](glossary.md): short explanations of technical words
 

@@ -1,0 +1,88 @@
+# The web app
+
+Runs every script from a web browser, on the computer itself or from others on the same network. It needs only Python, like the scripts.
+
+## Start it
+
+```sh
+python3 webapp/server.py --folder ~/Videos --folder ~/Downloads
+```
+
+On Windows, use `python` instead of `python3`. Then open `http://localhost:8765`. The first start prints a password. It is shown only that once.
+
+| Option | What it does |
+| --- | --- |
+| `--folder PATH` | A folder that the scripts may use, with everything in it. Repeat it for more folders. |
+| `--lan` | Also accepts other computers on the network. Without it, only this computer can open the web app. |
+| `--port PORT` | Another port than 8765 |
+| `--set-password` | Asks for a new password, saves it and stops. Leave it empty for a random one. Restart the web app afterwards. |
+| `--password-file PATH` | Another place for the password file. Only a hash of the password is in it. |
+
+Ctrl+C stops the web app and the scripts that it is running.
+
+## Use it from other computers
+
+Add `--lan`. The web app then prints the address to open on the other computers, such as `http://192.168.1.20:8765`.
+
+If they can't reach it, a firewall is in the way:
+
+- **Windows** asks at the first start with `--lan`. Allow it for private networks only.
+- **Ubuntu** with ufw: `sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp`, with the first three numbers of your own network.
+
+Inside WSL, other computers can't reach it by default. Start it with Windows' own Python instead. Only `check_server` needs Linux.
+
+## What it can and can't touch
+
+- Everybody needs the password, also on the computer itself. After 5 wrong ones, an address has to wait a minute. A sign-in lasts 12 hours, or until the web app restarts.
+- The scripts can use only the folders given with `--folder`. Links that lead out of them, hidden files and folders, and the folder of the scripts themselves are refused. The whole system disk isn't accepted as a folder.
+- That is about what you choose. A script that goes through a whole folder treats it as it does on the command line. `backup_folder` also saves the hidden files in it, and copies of files that links in it lead to, even from outside. So don't add a folder in which people you don't trust can make links.
+- On Windows, files that are marked as hidden aren't shown, but only names that start with a dot are refused.
+- A script that moves, renames or deletes files always shows a preview first. "Apply these changes" then runs it again with the same options. If files were added in the meantime, those are included. "Replace an earlier result" has no preview: it replaces the file that has the name of the result.
+- Everybody with the password can do the same things, and sees the same list of runs.
+- Files stay on the computer that runs the web app. It has no uploads or downloads.
+
+**The connection isn't encrypted.** Someone who can listen in on the network could read the password. Use it only on a network you trust, with a password that you use nowhere else, and never open the port to the internet.
+
+Run it as yourself and not as root, so that it can do no more than your own account.
+
+## Good to know
+
+- Up to 4 scripts run at the same time. They keep running if you close the browser. "Recent runs" brings the output back.
+- The last 50 runs are remembered until the web app restarts.
+- The terminal shows who signed in and what they ran.
+
+## Start it together with an Ubuntu server
+
+Start it once by hand to get the password. Then save this as `/etc/systemd/system/helpful-scripts.service`, with your own user name and folders:
+
+```ini
+[Unit]
+Description=Helpful scripts web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=you
+ExecStart=/usr/bin/python3 /home/you/helpful-scripts/webapp/server.py --lan --folder /home/you/Videos
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+sudo systemctl enable --now helpful-scripts
+```
+
+`journalctl -u helpful-scripts` shows what it prints.
+
+## How it works
+
+| File | What it does |
+| --- | --- |
+| `webapp/describe.py` | Asks every script for its options, so new scripts and options appear by themselves |
+| `webapp/server.py` | Checks the password and the paths, and runs the scripts |
+| `webapp/run_on_windows.py` | Lets a script clean up when it is stopped on Windows |
+| `webapp/static/` | The page |
+
+A new kind of option that takes a file or folder has to be added to `kind_of` in `describe.py`. Otherwise its path wouldn't be checked. A test fails until that is done.
