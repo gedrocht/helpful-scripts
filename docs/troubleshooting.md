@@ -66,7 +66,7 @@ You gave the script `talk.mp4` and also the result it made from it, as `*.mp4` d
 
 ### "the output would replace the original"
 
-The scripts never do this. It also appears when an earlier result is among the inputs, as `*.mp4` does the second time. Choose another name with `-o`.
+The scripts never do this. It also appears when an earlier result is among the inputs, as `*.mp4` does the second time. Delete the old results first, or choose another name with `-o`.
 
 ### "was just made from another input"
 

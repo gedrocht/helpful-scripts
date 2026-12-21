@@ -253,8 +253,10 @@ def safe_output(target, sources, overwrite):
         raise VideoError(f"folder not found: {target.parent}")
     if target.exists():
         # Every input of this run is protected, not only the one being converted.
-        if any(target.samefile(source) for source in sources if Path(source).exists()):
-            raise VideoError("the output would replace the original; choose another name")
+        for source in sources:
+            if Path(source).exists() and target.samefile(source):
+                raise VideoError(f"the output would replace the original {source}, which is one of the input files. "
+                                 "Choose another name with -o, or leave that file out if it is an earlier result")
         if any(target.samefile(done) for done in WRITTEN if done.exists()):
             raise VideoError(f"{target} was just made from another input; convert this one separately with -o")
         if target.is_dir():
