@@ -13,9 +13,12 @@ from pathlib import Path
 
 # Fills gaps in the sound with silence. Without it, ffmpeg 4.2 closes the gaps and later sound comes too early.
 FILL_GAPS = "aresample=async=1:first_pts=0"
+# Types that can start playing before they are fully loaded, with -movflags +faststart.
 MP4_TYPES = (".mp4", ".m4v", ".mov")
+# Subtitles that can be converted to another kind. Others, such as those from DVDs, are pictures.
 TEXT_SUBTITLES = {"subrip", "ass", "ssa", "webvtt", "mov_text", "text"}
 WRITTEN = []  # results saved by this run
+# How ffprobe names the brightness curves of HDR10 and HLG.
 HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 
 
@@ -24,6 +27,7 @@ class VideoError(Exception):
 
 
 def require(tool, package=None):
+    """Raise VideoError if a command isn't installed. Name the package if it is called something else."""
     if not shutil.which(tool):
         raise VideoError(f"{tool} is not installed. On Ubuntu: sudo apt install {package or tool}")
 
@@ -57,16 +61,19 @@ def timestamp(text):
 
 
 def clock(seconds):
+    """Turn seconds into text such as 0:01:30. Fractions are dropped."""
     whole = int(seconds)
     return f"{whole // 3600}:{whole // 60 % 60:02}:{whole % 60:02}"
 
 
 def add_file_arguments(parser):
+    """Add the input files, --output and --overwrite, which run_each expects."""
     parser.add_argument("inputs", nargs="+", type=Path, metavar="file", help="one or more files")
     add_output_arguments(parser)
 
 
 def add_output_arguments(parser):
+    """Add --output and --overwrite only, for scripts with their own kind of input."""
     parser.add_argument("-o", "--output", type=Path,
                         help="output file, or an existing folder to put it in (default: beside the original)")
     parser.add_argument("--overwrite", action="store_true",
@@ -77,6 +84,7 @@ class Media:
     """What ffprobe says about a file."""
 
     def __init__(self, path):
+        """Read the file with ffprobe. Raise VideoError if it is missing or unreadable."""
         self.path = Path(path)
         if not self.path.is_file():
             raise VideoError(f"file not found: {path}")
@@ -101,18 +109,22 @@ class Media:
 
     @property
     def source(self):
+        """The path to give to ffmpeg."""
         # An absolute path can't be mistaken for an option or a URL.
         return str(self.path.absolute())
 
     def need_video(self):
+        """Raise VideoError if there is no picture."""
         if not self.video:
             raise VideoError("there is no video in this file")
 
     def need_audio(self):
+        """Raise VideoError if there is no sound."""
         if not self.audio:
             raise VideoError("there is no audio in this file")
 
     def need_duration(self):
+        """Return the length in seconds. Raise VideoError if the file doesn't say."""
         if not self.duration or self.duration <= 0:
             raise VideoError("the length of this file is unknown")
         return self.duration
@@ -132,6 +144,7 @@ class Media:
         return max(known, default=None)
 
     def fps(self):
+        """Frames per second as an exact fraction. Falls back to 30 if the file gives no sensible value."""
         for key in ("avg_frame_rate", "r_frame_rate"):
             try:
                 rate = Fraction(self.video.get(key, "0"))
@@ -158,10 +171,12 @@ class Media:
         return width, height
 
     def warn_if_hdr(self):
+        """Print a note if the video has HDR colors, which none of the scripts convert."""
         if self.video.get("color_transfer") in HDR_TRANSFERS:
             note("Note: this is an HDR video. The result is standard range, so colors may look washed out.")
 
     def warn_if_subtitles(self):
+        """Print a note if there are subtitles. Call it when the result won't have them."""
         if self.subtitles:
             note("Note: subtitles are not carried over.")
 
@@ -188,6 +203,7 @@ def check_length(target, expected, slack=1.5):
 
 
 def note(text):
+    """Print a message on stderr, apart from the results on stdout."""
     print(text, file=sys.stderr, flush=True)
 
 
@@ -247,15 +263,17 @@ def safe_output(target, sources, overwrite):
 
 
 def megabytes(path):
+    """File size in MB, where 1 MB is 1,000,000 bytes."""
     return Path(path).stat().st_size / 1e6
 
 
 def report(target, extra=""):
+    """Print the finished file with its size, and any extra text."""
     print(f"{target} ({megabytes(target):.1f} MB{extra})", flush=True)
 
 
 def audio_codec(extension, channels):
-    """Encoder settings that suit the output file type."""
+    """Return [encoder, bitrate] for the output file type. The bitrate is None for lossless types."""
     kind = extension.lower()
     if kind == ".mp3":
         return ["libmp3lame", "192k"]
@@ -279,16 +297,18 @@ def track_names(tracks):
 
 
 def h264(crf=20, preset="medium"):
-    """Settings for video that plays nearly everywhere."""
+    """Settings for video that plays nearly everywhere. A lower crf means better quality and a bigger file."""
     return ["-c:v", "libx264", "-crf", crf, "-preset", preset, "-pix_fmt", "yuv420p"]
 
 
 def require_type(target, *extensions):
+    """Raise VideoError unless target ends in one of these extensions, such as ".mp4"."""
     if Path(target).suffix.lower() not in extensions:
         raise VideoError(f"the output name must end in {' or '.join(extensions)}")
 
 
 def stop(_signal, _frame):
+    """Exit on a signal in the normal way, so that safe_output removes its partial file."""
     sys.exit("Stopped.")
 
 
@@ -314,7 +334,7 @@ def run(action):
 
 
 def run_each(args, action):
-    """Run action on every input. One bad file doesn't stop the rest."""
+    """Run action(path, args) on every input. One bad file doesn't stop the rest, but the exit code is then 1."""
     prepare()
     if args.output and len(args.inputs) > 1 and not args.output.is_dir():
         sys.exit("Error: with several files, --output must be an existing folder")

@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 def stop(err):
+    """Raise the error, because os.walk skips unreadable folders silently unless told otherwise."""
     raise err
 
 
@@ -26,10 +27,12 @@ def backup(source, destination, now=None):
     target = destination / f"{source.name}_{stamp}.zip"
     if target.exists():
         raise ValueError(f"{target} already exists")
+    # An unfinished zip never has the final name, so it can't be mistaken for a good backup.
     partial = target.with_suffix(".zip.partial")
     try:
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as archive:
             for root, folders, names in os.walk(source, onerror=stop):
+                # Add the folder itself too, so that empty folders are kept.
                 archive.write(root, Path(root).relative_to(source.parent))
                 for name in folders:
                     if Path(root, name).is_symlink():

@@ -5,6 +5,7 @@ import os
 import sys
 from pathlib import Path
 
+# Subfolder names and the extensions that go in them. Edit this to sort differently.
 CATEGORIES = {
     "Images": "jpg jpeg png gif webp heic svg bmp tiff",
     "Documents": "pdf doc docx odt rtf txt md epub",
@@ -38,6 +39,7 @@ def plan_moves(folder):
         if os.path.lexists(target.parent) and not target.parent.is_dir():
             raise ValueError(f"a file is named {category!r}, which is needed as a folder. Rename it first")
         number = 1
+        # "taken" holds names planned in this run, without case because Windows and macOS usually ignore it.
         while os.path.lexists(target) or str(target).casefold() in taken:
             target = folder / category / f"{source.stem} ({number}){source.suffix}"
             number += 1

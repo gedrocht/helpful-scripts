@@ -5,11 +5,13 @@ import argparse
 from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output,
                           ffmpeg, number, report, require_type, run_each, safe_output)
 
+# The file type that suits each codec when the sound is copied. Anything else goes into .mka, which takes them all.
 ORIGINAL = {"aac": ".m4a", "alac": ".m4a", "mp3": ".mp3", "opus": ".opus", "vorbis": ".ogg", "flac": ".flac",
             "ac3": ".ac3", "eac3": ".eac3", "pcm_s16le": ".wav"}
 
 
 def extract(path, args):
+    """Save one audio track of a file."""
     media = Media(path)
     media.need_audio()
     if args.track > len(media.audio):

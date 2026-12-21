@@ -20,6 +20,7 @@ def tempo_filter(speed):
 
 
 def change(path, args):
+    """Save a faster or slower copy of one video."""
     media = Media(path)
     media.need_video()
     media.warn_if_hdr()

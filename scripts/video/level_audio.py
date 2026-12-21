@@ -18,6 +18,7 @@ STRENGTH = {
     "strong": "acompressor=threshold=-34dB:ratio=6:attack=8:release=250:knee=6",
 }
 COVER_ART = (*MP4_TYPES, ".mp3", ".m4a", ".flac")  # types that ffmpeg can copy a cover picture into
+# Types that can be written as they are. Others become .mkv.
 KEEP = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".mp3", ".m4a", ".flac", ".wav", ".ogg", ".opus"}
 
 
@@ -44,6 +45,10 @@ def layout(track):
 
 
 def level(path, args):
+    """Save a copy of one file with every audio track leveled.
+
+    Each track is measured, compressed, measured again, and then set to the final loudness.
+    """
     media = Media(path)
     media.need_audio()
     extension = media.path.suffix.lower()

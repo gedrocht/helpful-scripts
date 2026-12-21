@@ -9,6 +9,7 @@ from video_common import (MP4_TYPES, Media, VideoError, add_output_arguments, au
 
 
 def trim(args):
+    """Save the part between --start and --end, copied as it is or encoded again with --exact."""
     media = Media(args.input)
     media.need_video()
     duration = media.need_duration()

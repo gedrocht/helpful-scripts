@@ -4,10 +4,10 @@ Small command-line scripts for everyday file and video chores. They need Python 
 
 | Script | What it does | Changes your files? |
 | --- | --- | --- |
-| `find_duplicates.py` | Lists files with identical contents | No |
-| `bulk_rename.py` | Finds and replaces text in file names | Only with `--apply` |
-| `tidy_folder.py` | Sorts loose files into subfolders by type | Only with `--apply` |
-| `backup_folder.py` | Saves a folder as a dated zip file | Only adds the zip |
+| [`find_duplicates.py`](docs/files/find_duplicates.md) | Lists files with identical contents | No |
+| [`bulk_rename.py`](docs/files/bulk_rename.md) | Finds and replaces text in file names | Only with `--apply` |
+| [`tidy_folder.py`](docs/files/tidy_folder.md) | Sorts loose files into subfolders by type | Only with `--apply` |
+| [`backup_folder.py`](docs/files/backup_folder.md) | Saves a folder as a dated zip file | Only adds the zip |
 
 ### Video scripts
 
@@ -15,16 +15,18 @@ These need ffmpeg and Python 3.8 or newer, so they run on Ubuntu 20.04 as it com
 
 | Script | What it does |
 | --- | --- |
-| `video_to_gif.py` | Turns a video, or part of one, into a GIF |
-| `compress_video.py` | Makes videos smaller, by quality or to fit a size in MB |
-| `level_audio.py` | Evens out loud and quiet sound (dynamic range compression) |
-| `change_speed.py` | Speeds up or slows down videos, keeping voices at normal pitch |
-| `trim_video.py` | Cuts a part out of a video |
-| `join_videos.py` | Joins videos end to end, even with different sizes |
-| `extract_audio.py` | Saves the sound as MP3, M4A, Opus, FLAC or WAV |
-| `preview_sheet.py` | Makes one picture with frames from across a video |
+| [`video_to_gif.py`](docs/video/video_to_gif.md) | Turns a video, or part of one, into a GIF |
+| [`compress_video.py`](docs/video/compress_video.md) | Makes videos smaller, by quality or to fit a size in MB |
+| [`level_audio.py`](docs/video/level_audio.md) | Evens out loud and quiet sound (dynamic range compression) |
+| [`change_speed.py`](docs/video/change_speed.md) | Speeds up or slows down videos, keeping voices at normal pitch |
+| [`trim_video.py`](docs/video/trim_video.md) | Cuts a part out of a video |
+| [`join_videos.py`](docs/video/join_videos.md) | Joins videos end to end, even with different sizes |
+| [`extract_audio.py`](docs/video/extract_audio.md) | Saves the sound as MP3, M4A, Opus, FLAC or WAV |
+| [`preview_sheet.py`](docs/video/preview_sheet.md) | Makes one picture with frames from across a video |
 
 `video_common.py` holds the code they share. Keep it in the same folder.
+
+Each name links to a page with all its options and examples. See also [Getting started](docs/getting-started.md), [Problems and fixes](docs/troubleshooting.md), and the [full list of pages](docs/README.md).
 
 ## Examples
 
@@ -61,7 +63,7 @@ Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice`
 
 ## Adding a script
 
-Put it in `scripts/`, start it with a one-line description, and give it a `--help` option. A script that changes or moves files should preview by default. Add a test in `tests/` and a row to the table above, then run:
+Put it in `scripts/files/` or `scripts/video/`, with a test and a documentation page in the matching folders, and a row in the table above. The tests fail if the page is missing or leaves out an option. [Adding a script](docs/adding-a-script.md) has the details. Then run:
 
 ```sh
 python3 -m unittest discover
