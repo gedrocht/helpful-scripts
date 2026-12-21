@@ -1,8 +1,5 @@
 name: Tests
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: push
 permissions:
   contents: read
 jobs:
@@ -11,16 +8,22 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.12"]
-        include:
-          - os: ubuntu-latest
-            python: "3.8"
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
       - run: python -m unittest discover -s tests -v
       - run: pip install ruff==0.16.9
       - run: ruff check --select E9,F,B,UP --target-version py38 .
+
+  # The scripts must work with Ubuntu 20.04's own Python (3.8), which setup-python no longer offers.
+  ubuntu-20-04:
+    runs-on: ubuntu-latest
+    container: ubuntu:20.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y --no-install-recommends python3
+      - run: python3 --version
+      - run: python3 -m unittest discover -s tests -v
