@@ -270,8 +270,9 @@ class VideoScriptTest(unittest.TestCase):
 
     def test_sound_stays_in_step_after_gaps(self):
         source = self.dir / "gaps.mkv"
-        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=160x120:r=25:d=20", "-f", "lavfi", "-i", "sine=440:d=20", "-af",
-               "aselect='not(between(mod(t,8),3,5))'", "-c:v", "libx264", "-c:a", "pcm_s16le", source)
+        # Moves later sound back to leave gaps. aselect can't make them, because it drops nothing in ffmpeg 8.0.1.
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=160x120:r=25:d=20", "-f", "lavfi", "-i", "sine=440:d=16", "-af",
+               "asetpts='PTS+2/TB*gte(PTS*TB,3)+2/TB*gte(PTS*TB,9)'", "-c:v", "libx264", "-c:a", "pcm_s16le", source)
         expected = self.silences(source)
         self.assertEqual(len(expected), 4)
         self.run_script("level_audio.py", source)
