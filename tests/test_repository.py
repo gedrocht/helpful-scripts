@@ -1,0 +1,46 @@
+"""Rules that every script in the repository follows."""
+import ast
+import subprocess
+import sys
+import unittest
+
+from tests.helpers import ROOT, SCRIPTS
+
+EVERY_FILE = sorted(SCRIPTS.rglob("*.py"))
+SHARED = {"video_common.py"}  # code that scripts import, not a script
+COMMANDS = [path for path in EVERY_FILE if path.name not in SHARED]
+
+
+class RepositoryTest(unittest.TestCase):
+    def test_scripts_are_found(self):
+        self.assertGreaterEqual(len(COMMANDS), 12)
+
+    def test_every_script_has_its_own_tests(self):
+        for path in EVERY_FILE:
+            with self.subTest(path.name):
+                self.assertTrue((ROOT / "tests" / path.parent.name / f"test_{path.name}").is_file())
+
+    def test_every_script_explains_itself(self):
+        for path in COMMANDS:
+            with self.subTest(path.name):
+                result = subprocess.run([sys.executable, str(path), "--help"], capture_output=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                text = path.read_text(encoding="utf-8")
+                self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
+                summary = ast.get_docstring(ast.parse(text)).splitlines()[0]
+                self.assertIn(summary, " ".join(result.stdout.decode().split()))
+
+    def test_every_script_is_in_the_readme(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for path in EVERY_FILE:
+            with self.subTest(path.name):
+                self.assertIn(f"`{path.name}`", readme)
+
+    def test_every_script_parses_as_python_3_8(self):
+        for path in EVERY_FILE:
+            with self.subTest(path.name):
+                ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,11 @@
+name: Idea for a script
+description: A chore that a new script or option could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: chore
+    attributes:
+      label: The chore
+      description: What you do by hand now, with an example of the files before and after.
+    validations:
+      required: true
