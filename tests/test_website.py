@@ -1,0 +1,98 @@
+"""Checks that the documentation website is complete and that its links work."""
+import importlib.util
+import re
+import sys
+import tempfile
+import unittest
+from html.parser import HTMLParser
+from pathlib import Path
+from unittest import mock
+
+from tests.helpers import ROOT, SCRIPTS
+
+# The website is built with a current Python. The scripts also run on 3.8.
+CAN_BUILD = sys.version_info >= (3, 10) and all(map(importlib.util.find_spec, ("markdown", "pygments")))
+
+
+def load_builder():
+    spec = importlib.util.spec_from_file_location("website_build", ROOT / "website" / "build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Page(HTMLParser):
+    """The links, the loaded files and the names that a page can be linked to."""
+
+    def __init__(self, path):
+        super().__init__()
+        self.links, self.loads, self.names = [], [], []
+        self.feed(path.read_text(encoding="utf-8"))
+
+    def handle_starttag(self, tag, attributes):
+        values = dict(attributes)
+        self.names += [values["id"]] if "id" in values else []
+        if tag == "a":
+            self.links.append(values["href"])
+        else:
+            self.loads += [values[name] for name in ("href", "src") if name in values]
+
+
+@unittest.skipUnless(CAN_BUILD, "needs Python 3.10 and requirements-dev.txt")
+class WebsiteTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.site = Path(temp.name)
+        cls.builder = load_builder()
+        cls.builder.build(cls.site)
+        cls.pages = {path: Page(path) for path in cls.site.rglob("*.html")}
+
+    def test_every_page_is_there_and_in_the_menu(self):
+        start = (self.site / "index.html").read_text(encoding="utf-8")
+        for path in (ROOT / "docs").rglob("*.md"):
+            if path.stem in self.builder.START:
+                continue
+            url = path.relative_to(ROOT / "docs").with_suffix(".html").as_posix()
+            with self.subTest(url):
+                self.assertTrue((self.site / url).is_file())
+                self.assertIn(f'<li><a href="{url}">', start)
+
+    def test_links_work(self):
+        for path, page in self.pages.items():
+            self.assertEqual(len(page.names), len(set(page.names)), f"{path.name} uses a name twice")
+            for link in page.links:
+                if link.startswith("https:"):
+                    continue
+                with self.subTest(page=path.name, link=link):
+                    name, _, anchor = link.partition("#")
+                    target = (path.parent / name).resolve() if name else path
+                    self.assertTrue(target.is_file())
+                    if anchor:
+                        self.assertIn(anchor, next(p for f, p in self.pages.items() if f.samefile(target)).names)
+
+    def test_nothing_is_loaded_from_elsewhere(self):
+        for path, page in self.pages.items():
+            for name in page.loads:
+                with self.subTest(page=path.name, name=name):
+                    self.assertTrue(name.startswith("data:") or (path.parent / name).is_file())
+        for name in re.findall(r"url\(([^)]+)\)", (self.site / "style.css").read_text(encoding="utf-8")):
+            self.assertTrue((self.site / name).is_file(), name)
+
+    def test_code_reference_has_every_function(self):
+        for path in SCRIPTS.rglob("*.py"):
+            page = (self.site / "code" / f"{path.parent.name}.html").read_text(encoding="utf-8")
+            for name in re.findall(r"^def (\w+)", path.read_text(encoding="utf-8"), re.M):
+                if name != "main":
+                    with self.subTest(file=path.name, name=name):
+                        self.assertIn(f"{name}(", page)
+
+    def test_a_forgotten_page_stops_the_build(self):
+        with mock.patch.object(self.builder, "MANUAL", ["getting-started"]), \
+                tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "glossary"):
+            self.builder.build(folder)
+
+
+if __name__ == "__main__":
+    unittest.main()
