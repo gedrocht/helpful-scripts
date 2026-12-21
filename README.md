@@ -1,6 +1,6 @@
 # Helpful scripts
 
-Small command-line scripts for everyday file and video chores. They need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video scripts also need ffmpeg.
+Small command-line scripts for everyday chores with files, video, audio, images and servers. They need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video and audio scripts also need ffmpeg.
 
 ### File scripts
 
@@ -12,6 +12,7 @@ These are in `scripts/files/`.
 | [`bulk_rename.py`](docs/files/bulk_rename.md) | Finds and replaces text in file names | Only with `--apply` |
 | [`tidy_folder.py`](docs/files/tidy_folder.md) | Sorts loose files into subfolders by type | Only with `--apply` |
 | [`backup_folder.py`](docs/files/backup_folder.md) | Saves a folder as a dated zip file | Only adds the zip |
+| [`prune_backups.py`](docs/files/prune_backups.md) | Deletes old backups, keeping some of each age | Only with `--apply` |
 
 `files_common.py` holds the code they share. Keep it in the same folder.
 
@@ -29,8 +30,42 @@ These are in `scripts/video/`. They need ffmpeg and Python 3.8 or newer, so they
 | [`join_videos.py`](docs/video/join_videos.md) | Joins videos end to end, even with different sizes |
 | [`extract_audio.py`](docs/video/extract_audio.md) | Saves the sound as MP3, M4A, Opus, FLAC or WAV |
 | [`preview_sheet.py`](docs/video/preview_sheet.md) | Makes one picture with frames from across a video |
+| [`check_videos.py`](docs/video/check_videos.md) | Finds damaged or cut-off videos |
 
 `video_common.py` holds the code they share. Keep it in the same folder.
+
+### Audio scripts
+
+These are in `scripts/audio/`. They need ffmpeg too, and never change the original.
+
+| Script | What it does |
+| --- | --- |
+| [`clean_audio.py`](docs/audio/clean_audio.md) | Reduces background noise, rumble and hum, also in videos |
+| [`trim_silence.py`](docs/audio/trim_silence.md) | Shortens long pauses in recordings |
+| [`split_audio.py`](docs/audio/split_audio.md) | Splits long recordings by length or chapter, cutting in pauses |
+
+`audio_common.py` holds the code they share. They also use the video scripts' code, so keep the two folders together.
+
+### Image scripts
+
+These are in `scripts/images/`. Only `shrink_images.py` needs something extra: `sudo apt install python3-pil`.
+
+| Script | What it does | Changes your files? |
+| --- | --- | --- |
+| [`shrink_images.py`](docs/images/shrink_images.md) | Makes pictures smaller, and converts JPEG, PNG and WebP | Only adds a copy |
+| [`remove_photo_info.py`](docs/images/remove_photo_info.md) | Removes hidden details such as the location, without touching the picture | Only adds a copy |
+| [`sort_photos.py`](docs/images/sort_photos.md) | Sorts photos into folders by the date they were taken | Only with `--apply` |
+
+`image_common.py` holds the code they share. They also use `video_common.py`, so keep the two folders together.
+
+### System scripts
+
+These are in `scripts/system/`, for Linux servers. They change nothing.
+
+| Script | What it does |
+| --- | --- |
+| [`check_server.py`](docs/system/check_server.md) | Checks for full disks, low memory, high load, failed services and needed restarts |
+| [`find_space.py`](docs/system/find_space.md) | Shows what fills a disk, including deleted files that still take up space |
 
 Each name links to a page with all its options and examples. See also [Getting started](docs/getting-started.md), [Problems and fixes](docs/troubleshooting.md), and the [full list of pages](docs/README.md).
 
@@ -63,6 +98,19 @@ python3 scripts/video/trim_video.py talk.mp4 --start 2:00 --end 10:00
 python3 scripts/video/join_videos.py intro.mp4 talk.mp4 -o full.mp4
 python3 scripts/video/extract_audio.py talk.mp4 --format mp3
 python3 scripts/video/preview_sheet.py talk.mp4
+```
+
+Audio, image and system examples:
+
+```sh
+python3 scripts/audio/clean_audio.py interview.mp3 --strength strong
+python3 scripts/audio/trim_silence.py lecture.mp3
+python3 scripts/audio/split_audio.py book.m4b --chapters
+python3 scripts/images/shrink_images.py *.jpg --max-size 1600
+python3 scripts/images/remove_photo_info.py photo.jpg
+python3 scripts/images/sort_photos.py ~/Unsorted ~/Pictures
+python3 scripts/system/check_server.py --service nginx
+sudo python3 scripts/system/find_space.py
 ```
 
 Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice` in front to leave the server responsive. `video_to_gif.py --lossy` also needs `sudo apt install gifsicle`.

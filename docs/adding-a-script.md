@@ -2,23 +2,24 @@
 
 Every script comes with a test and documentation in the same change. The tests fail if the documentation is missing.
 
-File scripts go in `scripts/files/` and video scripts in `scripts/video/`. Tests and documentation use the same two folders.
+Scripts are sorted into folders by category: `files`, `video`, `audio`, `images` and `system`. Tests and documentation use the same folders. For a new category, add its folder to all three.
 
 ## What a script needs
 
 - It runs on Python 3.8, with only the standard library, on a server without a screen.
+- If it can't do without a package, use one that Ubuntu 20.04 offers through `apt`, and say how to install it when it is missing. `--help` must work without it. So far, only `shrink_images.py` needs one (Pillow).
 - It starts with a one-line docstring that says what it does. `--help` shows that line.
 - If it changes or moves files, it shows a preview unless `--apply` is given.
 - If it writes a file, it never replaces an existing one unless told to.
 - It explains expected problems in one line, not with a traceback, and exits with code 1.
 
-A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md).
+A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md). Audio and image scripts can use them too, by importing `audio_common` or `image_common` first. Shared code goes in a file whose name ends in `_common.py`.
 
 A file script uses `files_common.py`. `folder_argument` refuses empty names, `say` prints without failing when the output is cut off by `| head`, `carry_out` goes through the changes and says how far it got if it is stopped, and `run` handles Ctrl+C and dropped SSH sessions.
 
 ## Documentation
 
-1. Add a page with the script's name in `docs/files/` or `docs/video/`, to match the script's folder. Copy an existing one for the headings. It has to mention every option.
+1. Add a page with the script's name in the folder in `docs/` that matches the script's folder. Copy an existing one for the headings. It has to mention every option.
 2. Link the page in [docs/README.md](README.md) and in the table in the main README.
 3. If it has new error messages that need explaining, add them to [Problems and fixes](troubleshooting.md).
 

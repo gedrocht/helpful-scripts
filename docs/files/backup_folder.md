@@ -30,7 +30,7 @@ The files end up in `~/restored/Documents`.
 - After saving, it reads the zip file back to check it. The file gets its final name only if the check passes.
 - If anything can't be read, it stops with an error and saves nothing, so a backup is never incomplete without telling you.
 - It leaves out links to folders, broken links and special files, and lists each one. A link to a file is saved as a copy of that file.
-- Each backup is a full copy, and old ones are never deleted.
+- Each backup is a full copy, and old ones are never deleted. [prune_backups](prune_backups.md) does that.
 - Only you can open the zip file, because the folder can hold files that others may not read. To let someone else read it, use `chmod`. It is not encrypted.
 - Files that are deleted while it runs are left out and listed.
 - File names that aren't valid Unicode, as some old files have, are stored with the odd bytes written as `%E9`, and listed.

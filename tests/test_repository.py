@@ -13,7 +13,7 @@ COMMANDS = [path for path in EVERY_FILE if not path.stem.endswith("_common")]
 
 class RepositoryTest(unittest.TestCase):
     def test_scripts_are_found(self):
-        self.assertGreaterEqual(len(COMMANDS), 12)
+        self.assertGreaterEqual(len(COMMANDS), 22)
 
     def test_every_script_has_its_own_tests(self):
         for path in EVERY_FILE:
