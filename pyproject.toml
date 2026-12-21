@@ -1,0 +1,19 @@
+# Settings for the tools in requirements-dev.txt. The scripts themselves need no installation.
+[tool.ruff]
+target-version = "py38"
+
+[tool.ruff.lint]
+# Errors, likely bugs and outdated syntax. Layout is a matter of taste.
+select = ["E9", "F", "B", "UP"]
+
+[tool.coverage.run]
+branch = true
+source = ["scripts"]
+# The tests start most scripts as separate programs.
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
+fail_under = 95
