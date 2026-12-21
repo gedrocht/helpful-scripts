@@ -48,6 +48,12 @@ def find_damage(path, quick=False):
     Raise VideoError if it can't be checked, such as a file that isn't a video or that may not be read.
     """
     try:
+        # Only opening it tells for sure. On Windows, os.access doesn't look at who may read a file.
+        with open(path, "rb"):
+            pass
+    except PermissionError:
+        raise VideoError("you don't have permission to read this file") from None
+    try:
         media = Media(path)
     except VideoError as error:
         if "ffmpeg can't read" in str(error):
