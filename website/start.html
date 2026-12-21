@@ -1,0 +1,31 @@
+<main id="main">
+<section class="hero">
+  <div>
+    <h1>Small programs for everyday computer chores</h1>
+    <p>Type one line to sort a messy folder, shrink a video, clean up a recording or find out what fills a disk. There are {{count}} scripts, and none of them moves, renames or deletes your files unless you say so.</p>
+    <p class="actions"><a class="button" href="getting-started.html">Get started</a><a href="#scripts">See all {{count}} scripts</a></p>
+  </div>
+  <figure>
+    <div class="files" aria-hidden="true"><span>invoice.pdf</span><span>photo.jpg</span><span>song.mp3</span><span>trip.mov</span></div>
+    <pre class="terminal"><b>python3 tidy_folder.py ~/Downloads --apply</b>
+invoice.pdf -&gt; Documents/invoice.pdf
+photo.jpg -&gt; Images/photo.jpg
+song.mp3 -&gt; Audio/song.mp3
+trip.mov -&gt; Video/trip.mov
+4 file(s) moved.</pre>
+    <div class="folders" aria-hidden="true"><span>Documents</span><span>Images</span><span>Audio</span><span>Video</span></div>
+    <figcaption>One command sorts four loose files into folders.</figcaption>
+  </figure>
+</section>
+<section class="scripts" id="scripts">
+  <h2>What do you want to do?</h2>
+  <div class="groups">{{groups}}</div>
+</section>
+<div class="overview"><article><h2 id="what-this-is">What this is</h2>{{overview}}</article>
+<aside>
+  <h2>Where to go next</h2>
+  <a href="getting-started.html"><b>Use the scripts</b>The manual: install them, run one, and put it on a schedule.</a>
+  <a href="troubleshooting.html"><b>Fix a problem</b>What each error message means and what to do.</a>
+  <a href="how-it-works.html"><b>See how it works</b>The technical side: structure, reasons and a code reference.</a>
+</aside></div>
+</main>

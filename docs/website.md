@@ -1,0 +1,31 @@
+# The documentation website
+
+The website is made from the files in `docs/` and from the descriptions in the code. To change a page, edit its file in `docs/`. Never edit the website itself.
+
+## Build it on your computer
+
+```sh
+pip install -r requirements-dev.txt
+python3 website/build.py
+```
+
+Then open `_site/index.html` in a browser. It works without a web server or an internet connection. On Windows, use `python` instead of `python3`. Building needs Python 3.10 or newer, unlike the scripts.
+
+## What makes which page
+
+| Page | Made from |
+| --- | --- |
+| Start page | [What this is](overview.md), and the tables of scripts in `docs/README.md` |
+| Manual and technical pages | The file in `docs/` with the same name |
+| Code reference | The docstrings in `scripts/` |
+| Search | The headings and text of all pages |
+
+The look is in `website/style.css`, and the search and the copy buttons are in `website/page.js`. The fonts are part of the repository, so the site loads nothing from elsewhere.
+
+## Add a page
+
+A page for a script appears by itself once it is linked in `docs/README.md`. For any other page, add its name to `MANUAL` or `TECHNICAL` at the top of `website/build.py`. The build stops with a message if a page is in neither.
+
+## How it gets online
+
+When a change reaches `main`, the workflow `.github/workflows/website.yml` builds the site and puts it on GitHub Pages. It takes a minute or two. The address is <https://gedrocht.github.io/helpful-scripts/>.

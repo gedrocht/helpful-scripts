@@ -1,0 +1,46 @@
+# How the project is built
+
+This page is the map for anyone who wants to change the scripts, or is curious how they work.
+
+## The parts
+
+| Folder | What it holds |
+| --- | --- |
+| `scripts/` | The scripts, in one folder for each category |
+| `tests/` | Tests that run the scripts and check the results. It has the same folders as `scripts/`. |
+| `docs/` | This documentation, as text files. It has the same folders too. |
+| `website/` | The program that turns `docs/` into this website |
+| `.github/` | The checks that GitHub runs on every change |
+
+## How scripts share code
+
+A script holds only what is special about its own job. Everything that several scripts need is in a file whose name ends in `_common.py`:
+
+| Shared file | What it takes care of | Used by |
+| --- | --- | --- |
+| `files_common.py` | Folder names that are typed wrong, output that is cut off, stopping halfway | The file scripts and `sort_photos.py` |
+| `video_common.py` | Starting ffmpeg, naming results, saving them safely | The video, audio and image scripts |
+| `audio_common.py` | Finding the pauses in a recording | The audio scripts |
+| `image_common.py` | Reading the hidden details in pictures | The image scripts |
+
+The system scripts share nothing, so each one works by itself.
+
+## Two patterns
+
+**Scripts that change files make a plan first.** `tidy_folder.py`, for example, has a function `plan_moves` that returns a list of old and new names. A plan never overwrites a file. Without `--apply` the list is only printed. With `--apply`, the script makes the list again and carries it out, so what you saw is what happens, unless the files changed in between.
+
+**Scripts that make files write to a temporary name.** The result is renamed to its real name when it is complete, and deleted if anything goes wrong. So a file with the right name is a finished file. [How the video scripts work](video-common.md) follows one file through all the steps.
+
+## Choices, and the reasons for them
+
+| Choice | Reason |
+| --- | --- |
+| Python 3.8 | It comes with Ubuntu 20.04, so a server needs nothing new |
+| Only Python's own library | Nothing to install or keep up to date. The one exception is Pillow, for `shrink_images.py`. |
+| ffmpeg as a separate program | It handles nearly every video format, and Ubuntu keeps it updated |
+| Preview unless `--apply` is given | A typing mistake costs nothing |
+| Messages in one line | They have to make sense to someone who doesn't know Python |
+
+## What keeps it working
+
+Every change is tested on Ubuntu 20.04, on current Ubuntu and on Windows before it is added, and on a Mac afterwards. The tests also fail if a script has no documentation. [Testing](testing.md) has the details.

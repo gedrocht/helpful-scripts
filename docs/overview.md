@@ -1,0 +1,31 @@
+# What this is
+
+Helpful scripts is a collection of small programs for everyday computer chores: sorting a messy folder, making a video small enough to send, backing up a server, or finding out why a disk is full. Each program does one job. You start it by typing one line, and it tells you in plain words what it did.
+
+## Who it is for
+
+Anyone who can open a terminal and type a command. You don't need to know how to program. The scripts were written for Ubuntu servers without a screen, where you can't open a video editor or a file manager. Most of them also work on Windows and Mac.
+
+## What using one is like
+
+1. You type the name of a script and what it should work on.
+2. If the script would move, rename or delete your files, it first shows you a list and changes nothing.
+3. If the list looks right, you run the same line again with `--apply` at the end.
+
+Scripts that make something new, such as a smaller video, skip the preview. They save a new file beside the original.
+
+## What happens to your files
+
+- **Nothing is moved, renamed or deleted without `--apply`.** Only four scripts can do that at all: [tidy_folder](files/tidy_folder.md), [bulk_rename](files/bulk_rename.md), [prune_backups](files/prune_backups.md) and [sort_photos](images/sort_photos.md).
+- **A file is only replaced if you add `--overwrite`.** Scripts that convert something then replace any file that already has the name of the result, but never one of the originals you gave them.
+- **Originals are kept.** A script that converts something saves a new file.
+- **Nothing is half finished.** A result gets its real name only when it is complete.
+- **Nothing leaves your computer.** The scripts don't use the internet, and they don't collect anything.
+
+There is no undo, so read the preview before you add `--apply`.
+
+## What it isn't
+
+There are no windows or buttons, only commands. The scripts don't run by themselves either, but you can [put one on a schedule](getting-started.md#run-one-on-a-schedule).
+
+If a word here is new to you, look it up in [Words explained](glossary.md).

@@ -1,11 +1,14 @@
 # Documentation
 
-Start with [Getting started](getting-started.md) if you haven't used these scripts before.
+The same pages are easier to read on [the website](https://gedrocht.github.io/helpful-scripts/).
+
+New here? Read [What this is](overview.md), then [Getting started](getting-started.md).
 
 ## Using the scripts
 
 - [Getting started](getting-started.md): installing, running a script, and running one on a server or on a schedule
 - [Problems and fixes](troubleshooting.md): what the error messages mean
+- [Words explained](glossary.md): short explanations of technical words
 
 | File scripts | |
 | --- | --- |
@@ -46,6 +49,8 @@ Start with [Getting started](getting-started.md) if you haven't used these scrip
 
 ## Changing the scripts
 
+- [How the project is built](how-it-works.md): the parts, how scripts share code, and the reasons behind it
 - [Adding a script](adding-a-script.md): what a new script needs, including its documentation
 - [Testing](testing.md): how to run the tests, where new ones go, and what GitHub checks
 - [How the video scripts work](video-common.md): the shared code, and the ffmpeg 4.2 problems it works around
+- [The documentation website](website.md): how these pages become a website

@@ -2,6 +2,8 @@
 
 Small command-line scripts for everyday chores with files, video, audio, images and servers. They need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video and audio scripts also need ffmpeg.
 
+**The documentation is easiest to read on [its website](https://gedrocht.github.io/helpful-scripts/).**
+
 ### File scripts
 
 These are in `scripts/files/`.

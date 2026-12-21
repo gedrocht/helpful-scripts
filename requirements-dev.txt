@@ -1,4 +1,6 @@
-# Only for working on the scripts. Running them needs none of this, except Pillow for shrink_images.py.
+# Only for working on the scripts and the website. Running the scripts needs none of this, except Pillow for shrink_images.py.
 coverage==7.18.0
+markdown==3.10.3
 pillow==13.0.0
+pygments==2.21.0
 ruff==0.17.8
