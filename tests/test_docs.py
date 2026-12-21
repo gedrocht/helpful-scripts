@@ -32,6 +32,9 @@ class DocsTest(unittest.TestCase):
                 options = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", text)) - {"--help"}
                 documented = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", read(page)))
                 self.assertEqual(options - documented, set(), "options missing from the page")
+                rows = "\n".join(re.findall(r"^\| (`-[^|]*)\|", read(page), re.M))
+                listed = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", rows))
+                self.assertEqual(listed - options, set(), "the table lists options that the script doesn't have")
 
     def test_every_page_has_a_script_and_is_linked(self):
         for page in (ROOT / "docs").glob("*/*.md"):

@@ -13,7 +13,7 @@ git clone https://github.com/gedrocht/helpful-scripts.git
 cd helpful-scripts
 ```
 
-The repository is private, so git asks you to sign in to GitHub. To get later changes, run `git pull` in the folder.
+The repository is private, so git asks for your GitHub user name and password. GitHub doesn't accept your normal password there: paste a [personal access token](https://github.com/settings/tokens) that can read this repository instead. To get later changes, run `git pull` in the folder.
 
 You can copy a file script anywhere and run it by itself. The video scripts need `video_common.py` in the same folder.
 

@@ -47,7 +47,7 @@ if __name__ == "__main__":
 
 ## Rules that keep files safe
 
-- Write only through `safe_output`. It refuses to replace any input of the run, or a result that the same run just made.
+- Write only through `safe_output`. Give it `args.inputs`, not only the current file, because it can only protect the originals it knows about. It then refuses to replace any input of the run, or a result that the same run just made.
 - Pass `media.source` to ffmpeg, not the path that was typed. It is absolute, so a name that starts with a dash isn't taken for an option.
 - Call `check_length` at the end. ffmpeg reports success when a damaged input ends early.
 

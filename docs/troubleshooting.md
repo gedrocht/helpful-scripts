@@ -56,9 +56,13 @@ The original is probably damaged or was cut off while copying. Check the result 
 
 The new file would have been bigger. Try `--quality low` or `--size 720`.
 
-### "is too small for a video this long" or "can't get under ... MB"
+### "is too small for a video this long"
 
-Raise `--target-mb`, shrink the picture with `--size`, or trim the video first.
+Raise `--target-mb`, or trim the video first. A smaller `--size` doesn't help here, because the limit leaves too little for each second.
+
+### "can't get under ... MB"
+
+For `compress_video.py`, shrink the picture with `--size`, raise `--target-mb`, or trim the video first. For `video_to_gif.py`, pick a shorter part, lower `--fps`, or raise `--max-mb`.
 
 ### "this is an HDR video"
 
