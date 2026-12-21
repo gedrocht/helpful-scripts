@@ -164,9 +164,21 @@ class BackupFolderTest(ScriptTest):
         with zipfile.ZipFile(self.backups / "work_2026-01-02_030405.zip") as archive:
             self.assertEqual([name for name in archive.namelist() if name.endswith(".log")], ["work/c.log"])
 
+    def test_fails_if_the_disk_is_unmounted(self):
+        # What is left then is another, empty folder with the same name.
+        self.make({"a.log": "1"})
+
+        def unmount():
+            self.dir.rename(self.dir.with_name("elsewhere"))
+            self.dir.mkdir()
+
+        with self.assertRaisesRegex(FileNotFoundError, "unmounted during the backup"):
+            self.backup_with_surprise("a.log", unmount)
+        self.assertEqual(list(self.backups.iterdir()), [])
+
     def test_fails_if_the_whole_folder_disappears(self):
         self.make({"a.log": "1"})
-        with self.assertRaisesRegex(FileNotFoundError, "removed during the backup"):
+        with self.assertRaisesRegex(FileNotFoundError, "removed or unmounted during the backup"):
             self.backup_with_surprise("a.log", lambda: shutil.rmtree(str(self.dir)))
         self.assertEqual(list(self.backups.iterdir()), [])
 

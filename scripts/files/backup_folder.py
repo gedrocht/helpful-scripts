@@ -35,10 +35,12 @@ def add_everything(archive, source):
             raise err
         left_out(err.filename, "removed during the backup")
 
+    start = source.stat()
     stored = {str(source): Path(storable(source.name, ()))}  # the name in the zip file for every folder
     for root, folders, names in os.walk(source, onerror=failed):
         inside = stored.pop(root)
         others = {*folders, *names}
+        subfolders = set(folders)  # quicker to search than a list
         # Add the folder itself too, so that empty folders are kept.
         for name in ("", *folders, *names):
             path = Path(root, name)
@@ -47,7 +49,7 @@ def add_everything(archive, source):
                 new = inside / storable(name, others)
                 others.add(new.name)
             try:
-                if name in folders:
+                if name in subfolders:
                     if path.is_symlink():
                         left_out(path, "link to a folder")
                     stored[str(path)] = new
@@ -65,8 +67,9 @@ def add_everything(archive, source):
                 continue
             if name and new.name != name:
                 print(f"stored as {new.name}, because its name isn't valid text: {path}", file=sys.stderr)
-    if not source.is_dir():
-        raise FileNotFoundError(f"{source} was removed during the backup")
+    # An unmounted disk leaves an empty folder behind, and then every file on it seems to have been deleted.
+    if not source.is_dir() or not os.path.samestat(start, source.stat()):
+        raise FileNotFoundError(f"{source} was removed or unmounted during the backup")
 
 
 def backup(source, destination, now=None):
