@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import os
 import unittest
 from unittest import mock
 
@@ -31,6 +32,14 @@ class CompressVideoTest(VideoScriptTest):
         self.run_script("compress_video.py", self.clip, "--quality", "low", "--size", 90, "-o", small)
         self.assertIn("nothing saved", self.run_script("compress_video.py", small, "--quality", "high", ok=False))
         self.assertEqual([p.name for p in self.dir.iterdir()], ["small.mp4"])
+
+    @unittest.skipUnless(os.name == "posix", "these names are not allowed on Windows")
+    def test_h265_fits_size_with_an_awkward_temporary_folder(self):
+        # On Windows the usual folder is awkward already, because of the colon in C:.
+        folder = self.dir / "a:b'c=d,e"
+        folder.mkdir()
+        self.run_script("compress_video.py", self.clip, "--target-mb", 0.5, "--codec", "h265", "--preset", "veryfast",
+                        "-o", "a.mp4", env={**os.environ, "TMPDIR": str(folder)})
 
     def test_h265_plays_on_apple_devices(self):
         self.run_script("compress_video.py", self.clip, "--codec", "h265", "--preset", "veryfast", "-o", "a.mp4")
