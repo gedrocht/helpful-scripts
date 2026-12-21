@@ -11,7 +11,7 @@ import time
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts" / "video"
 sys.path.insert(0, str(SCRIPTS))
 
 from change_speed import tempo_filter

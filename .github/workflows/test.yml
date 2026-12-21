@@ -17,7 +17,7 @@ jobs:
       # Also covers a current ffmpeg. The Ubuntu 20.04 job covers 4.2. Without ffmpeg, the video tests are skipped.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
         if: runner.os == 'Linux'
-      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -v
       - run: pip install ruff==0.16.9
       - run: ruff check --select E9,F,B,UP --target-version py38 .
 
@@ -29,4 +29,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: apt-get update && apt-get install -y --no-install-recommends python3 ffmpeg gifsicle
       - run: python3 --version
-      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m unittest discover -v

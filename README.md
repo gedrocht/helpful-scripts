@@ -29,10 +29,10 @@ These need ffmpeg and Python 3.8 or newer, so they run on Ubuntu 20.04 as it com
 ## Examples
 
 ```sh
-python3 scripts/find_duplicates.py ~/Pictures
-python3 scripts/bulk_rename.py ~/Pictures/trip IMG_ rome-
-python3 scripts/tidy_folder.py ~/Downloads
-python3 scripts/backup_folder.py ~/Documents /path/to/backups
+python3 scripts/files/find_duplicates.py ~/Pictures
+python3 scripts/files/bulk_rename.py ~/Pictures/trip IMG_ rome-
+python3 scripts/files/tidy_folder.py ~/Downloads
+python3 scripts/files/backup_folder.py ~/Documents /path/to/backups
 ```
 
 On Windows, use `python` instead of `python3`. Run any script with `--help` to see its options.
@@ -46,15 +46,15 @@ If the text to find starts with a dash, put `--` before the folder, and any opti
 Video examples:
 
 ```sh
-python3 scripts/video_to_gif.py talk.mp4 --start 1:30 --end 1:35 --max-mb 8
-python3 scripts/compress_video.py *.mov --size 720
-python3 scripts/compress_video.py talk.mp4 --target-mb 25
-python3 scripts/level_audio.py movie.mkv --strength strong
-python3 scripts/change_speed.py 1.5 talk.mp4
-python3 scripts/trim_video.py talk.mp4 --start 2:00 --end 10:00
-python3 scripts/join_videos.py intro.mp4 talk.mp4 -o full.mp4
-python3 scripts/extract_audio.py talk.mp4 --format mp3
-python3 scripts/preview_sheet.py talk.mp4
+python3 scripts/video/video_to_gif.py talk.mp4 --start 1:30 --end 1:35 --max-mb 8
+python3 scripts/video/compress_video.py *.mov --size 720
+python3 scripts/video/compress_video.py talk.mp4 --target-mb 25
+python3 scripts/video/level_audio.py movie.mkv --strength strong
+python3 scripts/video/change_speed.py 1.5 talk.mp4
+python3 scripts/video/trim_video.py talk.mp4 --start 2:00 --end 10:00
+python3 scripts/video/join_videos.py intro.mp4 talk.mp4 -o full.mp4
+python3 scripts/video/extract_audio.py talk.mp4 --format mp3
+python3 scripts/video/preview_sheet.py talk.mp4
 ```
 
 Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice` in front to leave the server responsive. `video_to_gif.py --lossy` also needs `sudo apt install gifsicle`.
@@ -64,5 +64,5 @@ Long jobs stop when an SSH session drops. Run them inside `tmux`, and put `nice`
 Put it in `scripts/`, start it with a one-line description, and give it a `--help` option. A script that changes or moves files should preview by default. Add a test in `tests/` and a row to the table above, then run:
 
 ```sh
-python3 -m unittest discover -s tests
+python3 -m unittest discover
 ```
