@@ -3,9 +3,11 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests.helpers import ScriptTest, lock, needs_locks, needs_symlinks
 
+import find_space
 from find_space import biggest_folders, deleted_but_open, human, scan
 
 
@@ -32,6 +34,19 @@ class FindSpaceTest(ScriptTest):
         # "a" and "a/deep" are only big because of "er".
         names = [Path(folder).name for _, folder in biggest_folders(sizes, 10)]
         self.assertEqual(names, ["work", "er", "b"])
+
+    def test_stays_on_one_disk(self):
+        self.big("other/large", 500)
+        lstat = os.lstat
+
+        def other_disk(path):
+            info = lstat(path)
+            if Path(path).name == "other":
+                return os.stat_result((*info[:2], info.st_dev + 1, *info[3:]))
+            return info
+
+        with mock.patch.object(find_space.os, "lstat", other_disk):
+            self.assertEqual(list(scan(self.dir, 9)[0]), [str(self.dir)])
 
     def test_hard_links_count_once(self):
         os.link(str(self.big("a", 500)), str(self.dir / "b"))
@@ -68,9 +83,11 @@ class FindSpaceTest(ScriptTest):
             holder.stdout.readline()
             path.unlink()
             found = [item for item in deleted_but_open(self.dir.stat().st_dev) if item[2] == str(path)]
+            elsewhere = [item for item in deleted_but_open(self.dir.stat().st_dev + 1) if item[2] == str(path)]
             text = self.run_script("find_space.py", self.dir)
             holder.communicate(b"\n")
         self.assertEqual(len(found), 1)
+        self.assertEqual(elsewhere, [])
         self.assertGreaterEqual(found[0][0], 300 * 1024)
         self.assertIn(f"held by python3 (process {holder.pid})" if "python3 " in found[0][1] else str(holder.pid), text)
 

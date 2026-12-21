@@ -1,6 +1,6 @@
 import unittest
 
-from tests.audio.recordings import AudioScriptTest
+from tests.audio.recordings import AudioScriptTest, recording
 from tests.video.media import ffmpeg, mean_volume, probe
 
 
@@ -38,7 +38,8 @@ class CleanAudioTest(AudioScriptTest):
         self.run_script("clean_audio.py", "silent.wav")
 
     def test_hum_and_rumble(self):
-        for tone, options in ((60, ["--hum", 60, "--low-cut", 0]), (30, ["--low-cut", 100])):
+        for tone, options in ((60, ["--hum", 60, "--low-cut", 0]), (180, ["--hum", 60, "--low-cut", 0]),
+                              (30, ["--low-cut", 100])):
             source = self.noisy(f"sine={tone}:r=48000:d=12")
             out = self.dir / f"{tone}.wav"
             self.run_script("clean_audio.py", source, "--strength", "light", "-o", out, *options)
@@ -63,6 +64,13 @@ class CleanAudioTest(AudioScriptTest):
             self.assertIn("Skipped", text)
         self.assertEqual(self.names(), ["noisy-clean.wav", "noisy-trimmed.wav", "noisy.wav", "out/noisy-clean.wav",
                                         "out/noisy-trimmed.wav"])
+
+    def test_never_replaces_another_input(self):
+        (self.dir / "a.wav").write_bytes(recording().read_bytes())
+        for script, name in (("clean_audio.py", "a-clean.wav"), ("trim_silence.py", "a-trimmed.wav")):
+            self.make({f"out/{name}": "mine"})
+            text = self.run_script(script, "a.wav", f"out/{name}", "-o", "out", "--overwrite", ok=False)
+            self.assertEqual((self.dir / "out" / name).read_text(), "mine", text)
 
     def test_refuses_what_it_cannot_do(self):
         self.assertIn("no audio", self.run_script("clean_audio.py", self.silent, ok=False))

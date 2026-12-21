@@ -189,6 +189,12 @@ class SortPhotosTest(ScriptTest):
             self.assertIn("empty", self.run_script("sort_photos.py", *names, "--apply", ok=False))
         self.assertEqual(self.names(), ["in/a.jpg"])
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs named pipes")
+    def test_leaves_what_is_not_a_file(self):
+        (self.dir / "in").mkdir()
+        os.mkfifo(str(self.dir / "in" / "IMG_20210304.jpg"))  # reading one would wait forever
+        self.assertIn("0 file(s) moved", self.sort("--apply", timeout=30))
+
     def test_needs_folders(self):
         self.assertIn("not a folder", self.sort(ok=False))
         self.add("a.jpg")

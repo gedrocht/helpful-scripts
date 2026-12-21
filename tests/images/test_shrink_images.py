@@ -41,11 +41,12 @@ class ShrinkImagesTest(ScriptTest):
                 self.assertEqual((picture.size, picture.format), ((200, 100), kind))
 
     def test_turns_phone_photos_and_drops_the_details(self):
-        self.save("a.jpg", exif=b"Exif\0\0" + exif(orientation=6), quality=95)
+        self.save("a.jpg", exif=b"Exif\0\0" + exif(orientation=6), quality=95, comment=b"SECRET")
         self.run_script("shrink_images.py", "a.jpg", "--max-size", 200)
         picture = self.open("a-small.jpg")
         self.assertEqual(picture.size, (100, 200))
-        self.assertNotIn(b"PhoneCam", (self.dir / "a-small.jpg").read_bytes())
+        for hidden in (b"PhoneCam", b"SECRET"):
+            self.assertNotIn(hidden, (self.dir / "a-small.jpg").read_bytes())
         # Turned clockwise, so what was on the left is now at the top. The noise is brighter than the dark corner.
         self.assertLess(picture.convert("L").getpixel((50, 50)), 60)
 

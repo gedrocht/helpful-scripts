@@ -18,6 +18,7 @@ MOUNTS = r"""/dev/sda1 / ext4 rw 0 0
 /dev/loop0 /snap/core squashfs ro 0 0
 tmpfs /run tmpfs rw 0 0
 nas:/share /mnt/nas nfs4 rw 0 0
+//nas/share /mnt/windows cifs rw 0 0
 tank/data /tank zfs rw 0 0
 """
 MEMORY = "MemTotal: 1000 kB\nMemFree: 10 kB\nMemAvailable: {} kB\nSwapTotal: {} kB\nSwapFree: 50 kB\n"
@@ -113,7 +114,7 @@ class CheckServerTest(ScriptTest):
 
     def test_wrong_options(self):
         for options in (["--disk", 0], ["--memory", 101], ["--load", "nan"], ["--load", -1], ["--disk", "nan"]):
-            self.run_script("check_server.py", *options, ok=False)
+            self.assertIn("usage:", self.run_script("check_server.py", *options, ok=False))
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import sys
 import time
 import unittest
 
-from tests.helpers import SCRIPTS, can_make_symlinks
+from tests.helpers import SCRIPTS, can_make_symlinks, start_listening
 from tests.video.media import VideoScriptTest, ffmpeg, probe, silences
 
 
@@ -144,7 +144,8 @@ class SharedBehaviorTest(VideoScriptTest):
         for number in (signal.SIGTERM, signal.SIGHUP):
             with self.subTest(number):
                 process = subprocess.Popen([sys.executable, str(SCRIPTS / "video" / "compress_video.py"), str(source),
-                                            "--preset", "veryslow"], stderr=subprocess.DEVNULL)
+                                            "--preset", "veryslow"], stderr=subprocess.DEVNULL,
+                                           preexec_fn=start_listening)
                 deadline = time.monotonic() + 20
                 while not list(self.dir.glob(".partial*")) and time.monotonic() < deadline:
                     time.sleep(0.05)

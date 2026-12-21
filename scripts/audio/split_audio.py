@@ -10,8 +10,8 @@ import tempfile
 from pathlib import Path
 
 from audio_common import find_pauses, open_audio, pause_level
-from video_common import (VideoError, add_file_arguments, check_length, clock, ffmpeg, note, number, report, run_each,
-                          timestamp)
+from video_common import (WRITTEN, VideoError, add_file_arguments, check_length, clock, ffmpeg, note, number, report,
+                          run_each, timestamp)
 
 COPY = {".mp3", ".m4a", ".m4b", ".opus", ".ogg"}  # these are cut without losing quality
 ENCODE = {".flac": "flac", ".wav": None}  # lossless, so encoding again does no harm. None copies the samples.
@@ -92,6 +92,8 @@ def split(path, args):
     for target in (folder / name for name in names):
         if target.exists() and any(target.samefile(source) for source in args.inputs if source.exists()):
             raise VideoError("a part would replace the original; choose another folder with -o")
+        if target.exists() and any(target.samefile(done) for done in WRITTEN if done.exists()):
+            raise VideoError(f"{target} was just made from another input; split this one separately with -o")
         if os.path.lexists(target) and not args.overwrite:
             raise VideoError(f"{target} already exists (add --overwrite to replace it)")
     folder.mkdir(exist_ok=True)
@@ -101,6 +103,7 @@ def split(path, args):
             write_parts(media, times, titles, names, Path(temporary).absolute(), kind)
             for name in names:
                 os.replace(Path(temporary, name), folder / name)
+                WRITTEN.append((folder / name).absolute())
     finally:
         if not any(folder.iterdir()):
             folder.rmdir()

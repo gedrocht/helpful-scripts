@@ -30,6 +30,22 @@ class RemovePhotoInfoTest(ScriptTest):
         upright = jpeg(part(0xE1, b"Exif\0\0" + exif(orientation=1, taken=None, place=False)))
         self.assertEqual(clean_jpeg(upright), (jpeg(), ["camera"]))
 
+    def test_unusual_hidden_data_is_reported_and_removed(self):
+        small = exif(orientation=1, taken=None, place=False)
+        preview = b"II*\0" + bytes([8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]) + b"SECRET"
+        for name, parts in {"preview": [(0xE1, b"Exif\0\0" + preview)], "broken": [(0xE1, b"Exif\0\0SECRET")],
+                            "second": [(0xE1, b"Exif\0\0" + small), (0xE1, b"Exif\0\0SECRET")],
+                            "reserved": [(0xF5, b"SECRET")]}.items():
+            with self.subTest(name):
+                result, found = clean_jpeg(jpeg(*(part(*each) for each in parts)))
+                self.assertEqual(result, jpeg())
+                self.assertIn("other", " ".join(found))
+        self.assertEqual(clean_png(png(chunk(b"ABCD", b"SECRET"))), (png(), ["other data"]))
+        self.assertIn("other data", clean_png(png(chunk(b"eXIf", small), chunk(b"eXIf", b"SECRET")))[1])
+        self.assertIn("other data", clean_webp(webp((b"VP8 ", b"x"), (b"EXIF", small), (b"EXIF", b"SECRET")))[1])
+        self.assertEqual(clean_webp(webp((b"VP8 ", b"x")) + b"SECRET"),
+                         (webp((b"VP8 ", b"x")), ["data after the picture"]))
+
     def test_png(self):
         kept = chunk(b"gAMA", b"\0\0\xb1\x8f")
         data = png(chunk(b"eXIf", exif(orientation=3)), kept, chunk(b"tEXt", b"Author\0Me"), chunk(b"tIME", bytes(7)),
@@ -90,6 +106,11 @@ class RemovePhotoInfoTest(ScriptTest):
         (self.dir / "out").mkdir()
         self.assertIn("Skipped", self.run_script("remove_photo_info.py", "a.jpg", "a-clean.jpg", "-o", "out"))
         self.assertEqual(self.names(), ["a-clean.jpg", "a.jpg", "out/a-clean.jpg"])
+
+    def test_check_looks_at_results_too(self):
+        (self.dir / "a.jpg").write_bytes(jpeg(part(0xFE, b"hello")))
+        self.run_script("remove_photo_info.py", "a.jpg")
+        self.assertIn("a-clean.jpg: nothing hidden", self.run_script("remove_photo_info.py", "a.jpg", "a-clean.jpg", "--check"))
 
     def test_does_not_pretend_to_convert(self):
         for name in ("a.jpg", "wrong.png"):

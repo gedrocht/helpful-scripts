@@ -80,6 +80,16 @@ class SplitAudioTest(AudioScriptTest):
             "split_audio.py", "speech.wav", taken, "--parts", 2, "-o", "out", "--overwrite", ok=False))
         self.assertEqual(taken.stat().st_size, size)
 
+    def test_two_inputs_with_the_same_name_do_not_replace_each_other(self):
+        self.make({"a/speech.wav": "", "b/speech.wav": ""})
+        for folder, source in (("a", recording()), ("b", self.tone)):
+            (self.dir / folder / "speech.wav").write_bytes(source.read_bytes())
+        (self.dir / "out").mkdir()
+        text = self.run_script("split_audio.py", "a/speech.wav", "b/speech.wav", "--parts", 2, "-o", "out",
+                               "--overwrite", ok=False)
+        self.assertIn("just made from another input", text)
+        self.assertGreater(probe(self.dir / "out" / "speech-01.wav")["seconds"], 10)
+
     def test_unusual_names(self):
         folder = "100%d - 5%" if os.name == "nt" else "a: 100%d - 5%"
         self.run_script("split_audio.py", self.tone, "--parts", 2, "-o", folder)

@@ -38,9 +38,9 @@ This cron line makes a backup every night and then deletes old ones. The `&&` me
 ## Good to know
 
 - Only files with names that `backup_folder.py` writes, such as `Documents_2026-12-21_023000.zip`, are ever deleted.
-- Each backed up folder is counted separately. Backups of two folders with the same name count as one.
+- Each backed up folder is counted separately, by its name. **Keep backups of two folders with the same name in different places**, such as `/home/ann/Documents` and `/home/bob/Documents`. Together they count as one, so the backups of one can push out those of the other.
 - Only days, weeks and months with a backup count. If backups stop for a year, the old ones stay.
-- A zip file that can't be opened is reported and left alone, and a good one is kept in its place. The exit code is then 1.
+- It checks that each zip file opens, but doesn't read all of it. A zip file that can't be opened is reported and left alone, and a good one is kept in its place. The exit code is then 1.
 - A backup dated in the future is kept and doesn't count for the rules, because the clock was wrong when it was made.
 - It carries on if its output is cut off, such as by `| head`. If it is stopped, it says how many backups it deleted.
 - There is no undo.

@@ -16,7 +16,7 @@ The parts are `lecture-01.mp3`, `lecture-02.mp3` and so on, in a new folder `lec
 | `--every TIME` | About how long each part should be, such as `30:00` or `1:00:00` | |
 | `--parts N` | How many parts to make, about equally long | |
 | `--chapters` | Makes one part for each chapter in the file | |
-| `-o`, `--output` | The folder for the parts. It is created if needed. | `NAME-parts`, beside the original |
+| `-o`, `--output` | The folder for the parts. It is created if needed, but with several files it has to exist. | `NAME-parts`, beside the original |
 | `--overwrite` | Replaces parts from an earlier run | Off |
 
 Choose one of `--every`, `--parts` and `--chapters`.
@@ -25,6 +25,6 @@ Choose one of `--every`, `--parts` and `--chapters`.
 
 - It cuts in the longest pause within a fifth of a part's length, and at most a minute, from the planned time. If there is none, it cuts at the planned time and says so.
 - With `--every`, a leftover shorter than a quarter of a part is added to the last part.
-- The sound isn't encoded again, so nothing is lost. The parts keep the artist and album, and get track numbers.
+- The sound isn't encoded again, so nothing is lost. The parts keep the artist and album, and get track numbers. A cover picture isn't copied.
 - `--overwrite` replaces parts with the same names. If the earlier run made more parts, delete the rest yourself.
 - For other types, such as `.aac`, run [extract_audio](../video/extract_audio.md) with `--format original` first.

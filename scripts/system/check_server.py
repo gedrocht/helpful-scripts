@@ -34,8 +34,9 @@ def find_mounts(text):
     mounts = {}
     for line in filter(None, text.split("\n")):
         device, folder, kind = line.split(" ")[:3]
-        if kind in IGNORED_TYPES or not device.startswith("/") and kind not in ("zfs", "btrfs"):
-            continue  # this also leaves out network disks, which can hang when their server is down
+        # Network disks can hang when their server is down. Their names are like nas:/share or //nas/share.
+        if kind in IGNORED_TYPES or device.startswith("//") or not device.startswith("/") and kind != "zfs":
+            continue
         # Spaces and such are written as octal codes, for example \040.
         folder = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), folder)
         mounts.setdefault(device, folder)

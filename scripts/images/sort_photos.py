@@ -72,7 +72,8 @@ def find_files(source, destination):
         for name in sorted(names):
             path = Path(root, name)
             kind = path.suffix.lower().lstrip(".")
-            if (kind in PHOTOS or kind in COMPANIONS) and not name.startswith(".") and not path.is_symlink():
+            if (kind in PHOTOS or kind in COMPANIONS) and not name.startswith(".") and not path.is_symlink() \
+                    and path.is_file():
                 found.append(path)
     return found
 

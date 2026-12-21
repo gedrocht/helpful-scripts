@@ -8,10 +8,12 @@ from image_common import (CAMERA_IFD, DATE_DIGITIZED, DATE_TAKEN, GPS_IFD, ORIEN
                           find_exif, jpeg_parts, picture_type, png_parts, read_tags, webp_parts)
 from video_common import VideoError, add_file_arguments, choose_output, run_each, safe_output
 
-# PNG chunks that affect how the picture looks. Those with a capital first letter always do.
-PNG_KEEP = {b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"pHYs", b"bKGD", b"hIST", b"sPLT", b"cICP",
-            b"mDCV", b"cLLI", b"acTL", b"fcTL", b"fdAT"}
+# Only parts known to be needed for the picture are kept, so that nothing unknown slips through.
+JPEG_KEEP = {*range(0xC0, 0xD0), *range(0xDA, 0xE0)}
+PNG_KEEP = {b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP", b"sBIT", b"pHYs", b"bKGD", b"hIST",
+            b"sPLT", b"cICP", b"mDCV", b"cLLI", b"acTL", b"fcTL", b"fdAT"}
 WEBP_KEEP = {b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP"}
+ONLY_ORIENTATION = 26  # bytes in an Exif block with nothing but the orientation
 WEBP_HAS_EXIF, WEBP_HAS_XMP = 0x08, 0x04
 
 # What to call the details in an Exif block: (table, tag, name). Table None is the main one.
@@ -33,6 +35,8 @@ def describe(exif):
     found += [name for table, tag, name in DETAILS if tables[table].get(tag)]
     if not found and set(main) - {ORIENTATION}:
         found.append("camera details")
+    elif not found and exif and (not main or len(exif) > ONLY_ORIENTATION):
+        found.append("other details")  # such as a small preview, which can show what was cropped away
     return found
 
 
@@ -60,17 +64,17 @@ def clean_jpeg(data):
             first = [b"\xff\xe0\0\x10" + body[:12] + b"\0\0"]
         elif marker == 0xE2 and body[:12] == b"ICC_PROFILE\0" or marker == 0xEE and body[:5] == b"Adobe":
             kept.append(data[start:end])  # both are needed for the right colors
-        elif 0xE0 <= marker <= 0xEF or marker == 0xFE:
+        elif marker in JPEG_KEEP or marker == 0xD9:
+            kept.append(data[start:end])
+        else:
             if body[:28] == b"http://ns.adobe.com/xap/1.0/":
                 found += ["editing details"] + (["location"] if b"GPSL" in body else [])
             elif marker == 0xED:
                 found.append("captions")
             elif marker == 0xFE:
                 found.append("comment")
-            elif body[:6] != b"Exif\0\0":
-                found.append("other data")
-        else:
-            kept.append(data[start:end])
+            elif marker != 0xE1 or body[:6] != b"Exif\0\0" or body[6:] != exif:
+                found.append("other data")  # describe() saw only the first Exif block
     if data[end:].strip(b"\0"):
         found.append("data after the picture")  # such as the video in a motion photo
     turn = orientation_block(exif)
@@ -87,13 +91,13 @@ def clean_png(data):
     result = [PNG_START]
     end = 0
     for name, start, end in png_parts(data):
-        if name[:1].isupper() or name in PNG_KEEP:
+        if name in PNG_KEEP:
             result.append(data[start:end])
         elif name in (b"tEXt", b"zTXt", b"iTXt"):
             found.append("text")
         elif name == b"tIME":
             found.append("date changed")
-        elif name != b"eXIf":
+        elif name != b"eXIf" or data[start + 8:end - 4] != exif:
             found.append("other data")
         turn = orientation_block(exif)
         if name == b"IHDR" and turn:
@@ -120,8 +124,10 @@ def clean_webp(data):
             result += part + b"\0" * (len(part) % 2)
         elif name == b"XMP ":
             found += ["editing details"] + (["location"] if b"GPSL" in data[start:end] else [])
-        elif name != b"EXIF":
+        elif name != b"EXIF" or not data[start:end].endswith(exif):
             found.append("other data")
+    if data[8 + struct.unpack("<I", data[4:8])[0]:].strip(b"\0"):
+        found.append("data after the picture")
     if turn:
         result += b"EXIF" + struct.pack("<I", len(turn)) + turn
     return b"RIFF" + struct.pack("<I", len(result) + 4) + b"WEBP" + result, found
@@ -161,7 +167,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_file_arguments(parser)
     parser.add_argument("--check", action="store_true", help="only list what is hidden in each photo")
-    run_each(parser.parse_args(), clean, label="-clean")
+    args = parser.parse_args()
+    # Checking is also the way to see that a result is clean, so don't skip any then.
+    run_each(args, clean, label=None if args.check else "-clean")
 
 
 if __name__ == "__main__":

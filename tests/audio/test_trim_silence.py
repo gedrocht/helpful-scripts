@@ -15,7 +15,7 @@ class TrimSilenceTest(AudioScriptTest):
 
     def test_cuts_whole_frames(self):
         for cuts, expected in (([(1, 2)], b"aabbeeff"), ([(0, 1), (2, math.inf)], b"ccdd"), ([], b"aabbccddeeff"),
-                               ([(2.5, 9)], b"aabbccddee")):
+                               ([(2.5, 9)], b"aabbccddee"), ([(1.2, 2)], b"aabbeeff")):
             sink = io.BytesIO()
             read, written = copy_without(io.BytesIO(b"aabbccddeeff"), sink, cuts, 2, 2)
             self.assertEqual((sink.getvalue(), written), (expected, len(expected)))
