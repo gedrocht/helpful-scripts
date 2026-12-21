@@ -371,7 +371,7 @@ class Runner:
         self.scripts = {script["id"]: script for script in scripts}
         self.folders = folders
         self.jobs = {}
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()  # apply holds it while it calls add
 
     def add(self, *job, **options):
         """Start a Job and remember it. Raise Refused if too many are running."""
@@ -394,12 +394,13 @@ class Runner:
 
     def apply(self, preview):
         """Make the changes that a preview showed, with exactly the same options."""
-        if not preview.can_apply:
-            raise Refused("There is no preview to apply. Run the preview again.", 409)
-        arguments = build_arguments(preview.script, preview.values, self.folders)
-        job = self.add(preview.script, preview.values, ["--apply", *arguments], applies=True)
-        preview.applied = job.id
-        return job
+        with self.lock:  # or two requests at the same moment would both apply it
+            if not preview.can_apply:
+                raise Refused("There is no preview to apply. Run the preview again.", 409)
+            arguments = build_arguments(preview.script, preview.values, self.folders)
+            job = self.add(preview.script, preview.values, ["--apply", *arguments], applies=True)
+            preview.applied = job.id
+            return job
 
     def find(self, name):
         """Return the Job with this id. Raise Refused if it is gone."""
@@ -457,6 +458,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def log(self, text):
         """Print what someone did, with the time and their address."""
+        # A line break in a name could pass for another line of this list, and other codes could change the terminal.
+        text = "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
         print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.client_address[0]} {text}", flush=True)
 
     def send(self, status, body, kind="application/json", headers=()):
@@ -539,7 +542,9 @@ class Handler(BaseHTTPRequestHandler):
                 or origin is not None and origin.partition("://")[2] != self.headers.get("Host")):
             raise Refused("This request came from another site.", 403)
         try:
-            data = json.loads(body)
+            # Python 3.8 needs many seconds to read a very long whole number, and no other request is answered meanwhile.
+            # Anyone could send one without signing in. Reading it as a float takes no time.
+            data = json.loads(body, parse_int=float)
         except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):

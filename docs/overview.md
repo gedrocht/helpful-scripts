@@ -26,6 +26,6 @@ There is no undo, so read the preview before you add `--apply`.
 
 ## What it isn't
 
-There are no windows or buttons, only commands. The scripts don't run by themselves either, but you can [put one on a schedule](getting-started.md#run-one-on-a-schedule).
+There are no windows or buttons, only commands, unless you start [the web app](web-app.md). The scripts don't run by themselves either, but you can [put one on a schedule](getting-started.md#run-one-on-a-schedule).
 
 If a word here is new to you, look it up in [Words explained](glossary.md).

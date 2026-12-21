@@ -21,6 +21,7 @@ import server
 PASSWORD = "only-for-tests"
 SALT = b"salt"
 SCRIPTS = server.read_scripts()
+LOG = server.Handler.log  # the tests replace it to stay quiet
 
 
 def script(name):
@@ -231,6 +232,18 @@ class DoorTest(WebTest):
             with self.subTest(headers):
                 self.assertEqual(self.ask("POST", "/api/files", {}, **headers)[0], 403)
 
+    def test_long_numbers_do_not_keep_the_server_busy(self):
+        # Python 3.8 would need about 15 seconds for this one. Nobody has to be signed in to send it.
+        begin = time.monotonic()
+        self.assertEqual(self.ask("POST", "/api/sign-in", b'{"password": ' + b"9" * 900_000 + b"}")[0], 403)
+        self.assertLess(time.monotonic() - begin, 5)
+
+    def test_the_log_stays_one_line_for_each_event(self):
+        handler = mock.Mock(client_address=("10.0.0.1", 1))
+        with mock.patch("builtins.print") as printed:
+            LOG(handler, "started: 'é\n2026-01-01 10.0.0.2 signed in\x1b[2J'")
+        self.assertTrue(printed.call_args[0][0].endswith(r"started: 'é\n2026-01-01 10.0.0.2 signed in\x1b[2J'"))
+
     def test_damaged_requests(self):
         self.sign_in()
         for body in (b"", b"[]", b"{", b"\xff", b"[" * 100_000):
@@ -286,6 +299,22 @@ class RunTest(WebTest):
         # Neither of them can be applied again.
         for job in (preview, applied):
             self.assertEqual(self.ask("POST", f"/api/jobs/{job['id']}/apply", {})[0], 409)
+
+    def test_a_preview_is_applied_only_once(self):
+        self.make({f"{number}.txt": "" for number in range(50)})
+        preview = self.finish(self.start("tidy_folder", folder=str(self.dir)))
+        answers = []
+        clicks = [threading.Thread(target=lambda: answers.append(
+            self.ask("POST", f"/api/jobs/{preview['id']}/apply", {})[0])) for _ in range(4)]
+        # Starting takes a moment here, so that all the requests arrive in it.
+        popen = subprocess.Popen
+        with mock.patch.object(server.subprocess, "Popen", lambda *args, **more: time.sleep(0.3) or popen(*args, **more)):
+            for click in clicks:
+                click.start()
+            for click in clicks:
+                click.join()
+        self.assertEqual(sorted(answers), [200, 409, 409, 409])
+        self.runner.stop_all()
 
     def test_an_empty_preview_can_not_be_applied(self):
         self.assertFalse(self.finish(self.start("tidy_folder", folder=str(self.dir)))["can_apply"])
@@ -409,6 +438,12 @@ class StartTest(ScriptTest):
                     self.assertRaises(SystemExit):
                 self.main("--folder", self.dir, "--password-file", self.dir / "password.json", *options)
             self.assertEqual(made.call_args[0][0], (address, 8765))
+
+    def test_the_scripts_and_the_password_are_out_of_reach(self):
+        # Even if they are inside a folder that may be used, such as the whole home folder.
+        with mock.patch.object(server, "Folders", side_effect=OSError("stop here")) as made, self.assertRaises(SystemExit):
+            self.main("--folder", self.dir, "--password-file", self.dir / "settings" / "password.json")
+        self.assertEqual(made.call_args[0], ([self.dir], [ROOT, self.dir / "settings"]))
 
     def test_choosing_a_password(self):
         file = self.dir / "password.json"

@@ -35,7 +35,9 @@ Inside WSL, other computers can't reach it by default. Start it with Windows' ow
 
 - Everybody needs the password, also on the computer itself. After 5 wrong ones, an address has to wait a minute. A sign-in lasts 12 hours, or until the web app restarts.
 - The scripts can use only the folders given with `--folder`. Links that lead out of them, hidden files and folders, and the folder of the scripts themselves are refused. The whole system disk isn't accepted as a folder.
-- A script that changes files always shows a preview first. "Apply these changes" then runs it again with the same options. If files were added in the meantime, those are included.
+- That is about what you choose. A script that goes through a whole folder treats it as it does on the command line. `backup_folder` also saves the hidden files in it, and copies of files that links in it lead to, even from outside. So don't add a folder in which people you don't trust can make links.
+- On Windows, files that are marked as hidden aren't shown, but only names that start with a dot are refused.
+- A script that moves, renames or deletes files always shows a preview first. "Apply these changes" then runs it again with the same options. If files were added in the meantime, those are included. "Replace an earlier result" has no preview: it replaces the file that has the name of the result.
 - Everybody with the password can do the same things, and sees the same list of runs.
 - Files stay on the computer that runs the web app. It has no uploads or downloads.
 

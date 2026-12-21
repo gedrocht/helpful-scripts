@@ -8,6 +8,7 @@ This page is the map for anyone who wants to change the scripts, or is curious h
 | --- | --- |
 | `scripts/` | The scripts, in one folder for each category |
 | `tests/` | Tests that run the scripts and check the results. It has the same folders as `scripts/`. |
+| `webapp/` | [The web app](web-app.md), which runs the scripts from a browser |
 | `docs/` | This documentation, as text files. It has the same folders too. |
 | `website/` | The program that turns `docs/` into this website |
 | `.github/` | The checks that GitHub runs on every change |
