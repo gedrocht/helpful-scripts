@@ -24,6 +24,6 @@ jobs:
     container: ubuntu:20.04
     steps:
       - uses: actions/checkout@v7
-      - run: apt-get update && apt-get install -y --no-install-recommends python3
+      - run: apt-get update && apt-get install -y --no-install-recommends python3 ffmpeg gifsicle
       - run: python3 --version
       - run: python3 -m unittest discover -s tests -v
