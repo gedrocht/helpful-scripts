@@ -36,21 +36,19 @@ def find_pauses(media, level, shortest):
 
     The end is infinity if the recording ends in a pause.
     """
+    # ametadata prints to stdout in a fixed form. The log on stderr looks different in ffmpeg 8 than in 4.2.
     result = subprocess.run(
-        ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", media.source, "-map", "0:a:0",
-         "-af", f"{FILL_GAPS},silencedetect=noise={level:.2f}dB:duration={shortest}", "-f", "null", "-"],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-loglevel", "error", "-i", media.source,
+         "-map", "0:a:0", "-af", f"{FILL_GAPS},silencedetect=noise={level:.2f}dB:duration={shortest},"
+         "ametadata=print:file=-", "-f", "null", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
     if result.returncode:
         raise VideoError("ffmpeg could not read the sound")
     pauses, start = [], None
-    # A title in the file could contain the same words, so match only the filter's own lines.
-    for kind, value in re.findall(r"^\[silencedetect @ \w+\] silence_(start|end): (-?[\d.]+(?:e[-+]?\d+)?)",
-                                  result.stderr.decode("utf-8", "replace"), re.M):
+    for kind, value in re.findall(r"^lavfi\.silence_(start|end)=(\S+)", result.stdout.decode("utf-8", "replace"), re.M):
         if kind == "start":
             start = max(0.0, float(value))
         elif start is not None:
             end = float(value)
-            # Most versions also end a pause where the recording ends.
             pauses.append((start, math.inf if media.duration and end > media.duration - 0.1 else end))
             start = None
     if start is not None:
