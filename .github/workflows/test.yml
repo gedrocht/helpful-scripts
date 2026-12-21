@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   schedule:
     - cron: "17 9 * * 1" # Mondays, because new versions of ffmpeg and the systems can break things too
   workflow_dispatch:
