@@ -1,0 +1,22 @@
+name: Problem with a script
+description: A script fails or does something unexpected
+labels: [bug]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and everything it printed
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Such as Ubuntu 20.04. For video scripts, add the first line of "ffmpeg -version".
