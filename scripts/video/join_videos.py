@@ -25,6 +25,7 @@ def build_filter(clips, width, height, fps):
 
 
 def join(args):
+    """Join all the inputs into one file, sized like the first."""
     if len(args.inputs) < 2:
         raise VideoError("give at least two videos")
     clips = [Media(path) for path in args.inputs]
@@ -32,7 +33,7 @@ def join(args):
         if not clip.video:
             raise VideoError(f"there is no video in {clip.path}")
     if any(clip.subtitles for clip in clips):
-        clips[0].subtitles = [True]
+        clips[0].subtitles = [True]  # so that one warning covers all the clips
         clips[0].warn_if_subtitles()
     for clip in clips:
         clip.warn_if_hdr()

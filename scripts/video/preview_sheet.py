@@ -22,6 +22,7 @@ def save_frame(media, moment, width, frame):
 
 
 def sheet(path, args):
+    """Save the preview picture of one video and print the time of every frame."""
     media = Media(path)
     media.need_video()
     media.warn_if_hdr()
@@ -29,6 +30,7 @@ def sheet(path, args):
     target = choose_output(path, args.output, "-preview", ".jpg")
     require_type(target, ".jpg", ".jpeg", ".png")
     count = args.columns * args.rows
+    # The middle of each part, which avoids the often black first and last frames.
     times = [duration * (index + 0.5) / count for index in range(count)]
     with safe_output(target, args.inputs, args.overwrite) as partial, tempfile.TemporaryDirectory() as folder:
         for index, moment in enumerate(times):

@@ -10,6 +10,7 @@ from pathlib import Path
 def plan_renames(folder, find, replace, regex=False):
     """Return (old, new) paths. Raise ValueError if any rename would be unsafe."""
     pattern = re.compile(find if regex else re.escape(find))
+    # A function is used as it is. As a string, backslashes in it would have a special meaning.
     replacement = replace if regex else (lambda _match: replace)
     plan = []
     entries = sorted(Path(folder).iterdir())
@@ -31,6 +32,7 @@ def plan_renames(folder, find, replace, regex=False):
         seen[key] = old
         # Where case is ignored, "a" also exists as "A". Only then may the new name exist.
         only_case_differs = key == old.name.casefold() and new.name not in existing
+        # lexists also sees broken links, which exists() calls missing.
         if os.path.lexists(new) and not only_case_differs:
             raise ValueError(f"{new.name!r} already exists")
     return plan

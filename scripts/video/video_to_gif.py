@@ -11,6 +11,7 @@ from video_common import (Media, VideoError, add_file_arguments, check_length, c
 
 
 def make_gif(media, target, fps, width, start, length, loop, lossy, folder):
+    """Write one GIF to target. folder holds the temporary files."""
     clip = ["-ss", start, "-t", length, "-i", media.source]
     frames = f"fps={fps},scale=w='min({width},iw*sar)':h='max(1,ow*ih/(iw*sar))':flags=lanczos,setsar=1"
     palette = Path(folder, "palette.png")
@@ -30,6 +31,7 @@ def make_gif(media, target, fps, width, start, length, loop, lossy, folder):
 
 
 def convert(path, args):
+    """Turn one video into a GIF, making it narrower until it fits --max-mb."""
     media = Media(path)
     media.need_video()
     if args.lossy:
@@ -56,6 +58,7 @@ def convert(path, args):
             if width <= 80:
                 raise VideoError(f"can't get under {args.max_mb:g} MB; try a shorter part or a lower --fps")
             note(f"{size:.1f} MB at {width} pixels wide is too big. Trying smaller.")
+            # Size roughly follows the area, so the width follows its square root. Always shrink by at least 10%.
             shrink = min(0.9, (args.max_mb / size) ** 0.5 * 0.97)
             width = max(80, int(width * shrink))
     report(target, f", {width} pixels wide, {length:.1f} s")

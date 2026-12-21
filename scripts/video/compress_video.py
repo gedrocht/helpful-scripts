@@ -7,6 +7,7 @@ from pathlib import Path
 from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output, ffmpeg,
                           megabytes, note, number, report, require_type, run_each, safe_output)
 
+# CRF values: lower is better quality and a bigger file. The two codecs use different scales.
 QUALITY = {"h264": {"high": 20, "medium": 24, "low": 29}, "h265": {"high": 23, "medium": 27, "low": 32}}
 
 
@@ -19,14 +20,19 @@ def shrink_filter(size):
 
 
 def encoder(codec, preset):
+    """ffmpeg options for the video encoder, without the quality or bitrate."""
     options = ["-c:v", {"h264": "libx264", "h265": "libx265"}[codec], "-preset", preset, "-pix_fmt", "yuv420p"]
     return options + (["-tag:v", "hvc1"] if codec == "h265" else [])  # Apple players need hvc1
 
 
 def fit_size(media, partial, args, common, audio):
-    """Encode in two passes, aiming at a file size."""
+    """Encode in two passes, aiming at a file size.
+
+    Tries lower bitrates if the file is too big. Raises VideoError if it can't be made to fit.
+    """
     limit = args.target_mb
     audio_kbps = sum(int(audio_codec(".mp4", t.get("channels", 2))[1][:-1]) for t in media.audio)
+    # 1 MB is 8000 kilobits. The 3% held back is for the file's own bookkeeping.
     kbps = limit * 8000 / media.need_duration() * 0.97 - audio_kbps
     for _ in range(4):
         if kbps < 50:
@@ -52,6 +58,7 @@ def fit_size(media, partial, args, common, audio):
 
 
 def compress(path, args):
+    """Save a smaller copy of one video, or raise VideoError if it wouldn't be smaller."""
     media = Media(path)
     media.need_video()
     media.warn_if_hdr()

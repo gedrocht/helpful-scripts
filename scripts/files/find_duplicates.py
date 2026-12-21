@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 def file_hash(path):
+    """Return the SHA-256 of a file, read in pieces so that big files don't fill the memory."""
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         while chunk := f.read(1024 * 1024):
@@ -17,7 +18,10 @@ def file_hash(path):
 
 
 def find_duplicates(folder, min_size=1):
-    """Return groups (lists of paths) of identical files, most wasted space first."""
+    """Return groups (lists of paths) of identical files, most wasted space first.
+
+    Leaves out links and files under min_size bytes. Unreadable files are skipped and listed on stderr.
+    """
     by_size = defaultdict(list)
     seen = set()
 
@@ -39,6 +43,7 @@ def find_duplicates(folder, min_size=1):
                 seen.add((info.st_dev, info.st_ino))
                 by_size[info.st_size].append(path)
 
+    # Only files of the same size can be identical, so read just those.
     groups = []
     for size, paths in by_size.items():
         if len(paths) < 2:

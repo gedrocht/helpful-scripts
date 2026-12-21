@@ -1,0 +1,37 @@
+# Adding a script
+
+Every script comes with a test and documentation in the same change. The tests fail if the documentation is missing.
+
+File scripts go in `scripts/files/` and video scripts in `scripts/video/`. Tests and documentation use the same two folders.
+
+## What a script needs
+
+- It runs on Python 3.8, with only the standard library, on a server without a screen.
+- It starts with a one-line docstring that says what it does. `--help` shows that line.
+- If it changes or moves files, it shows a preview unless `--apply` is given.
+- If it writes a file, it never replaces an existing one unless told to.
+- It explains expected problems in one line, not with a traceback, and exits with code 1.
+
+A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md).
+
+## Documentation
+
+1. Add a page with the script's name in `docs/files/` or `docs/video/`, to match the script's folder. Copy an existing one for the headings. It has to mention every option.
+2. Link the page in [docs/README.md](README.md) and in the table in the main README.
+3. If it has new error messages that need explaining, add them to [Problems and fixes](troubleshooting.md).
+
+When you change a script, change its page too.
+
+## Comments in the code
+
+- Every function has a docstring, except `main` and functions inside other functions. Say what it returns, when it raises an error, and anything a caller could get wrong.
+- Use a comment for the reason behind a line: a bug it works around, a limit, or a choice that looks odd. Name the ffmpeg version if that is the reason.
+- Leave out comments that repeat the code.
+
+## Test it
+
+```sh
+python3 -m unittest discover
+```
+
+The video tests are skipped if ffmpeg isn't installed. [Testing](testing.md) says where new tests go and what GitHub checks.
