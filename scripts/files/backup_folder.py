@@ -109,6 +109,8 @@ def save(args):
         target = backup(args.source, args.destination)
     except (ValueError, OSError, zipfile.BadZipFile) as err:
         sys.exit(f"Backup failed: {err}")
+    except KeyboardInterrupt:
+        sys.exit("Backup stopped. Nothing was saved.")
     say(f"Saved {target} ({target.stat().st_size:,} bytes)")
 
 
@@ -117,7 +119,7 @@ def main():
     parser.add_argument("source", type=folder_argument, help="folder to back up")
     parser.add_argument("destination", type=path_argument, help="folder to put the zip file in")
     args = parser.parse_args()
-    run(lambda: save(args), stopped="Backup stopped. Nothing was saved.")
+    run(lambda: save(args))
 
 
 if __name__ == "__main__":

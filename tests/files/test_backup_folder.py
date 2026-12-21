@@ -14,6 +14,7 @@ from unittest import mock
 from tests.helpers import SCRIPTS, ScriptTest, lock, needs_locks, needs_signals, needs_symlinks, signal_when, \
     start_listening
 
+import backup_folder
 from backup_folder import backup
 
 NOW = datetime(2026, 1, 2, 3, 4, 5)
@@ -201,6 +202,16 @@ class BackupFolderTest(ScriptTest):
         for args in (("", self.backups), (self.dir, "")):
             self.assertIn("name is empty", self.run_script("backup_folder.py", *args, ok=False))
         self.assertEqual(self.names(), [])
+
+    def test_only_says_that_nothing_was_saved_if_that_is_so(self):
+        self.make({"a": "1"})
+        for name, message in (("backup", "Backup stopped. Nothing was saved."), ("say", "Stopped.")):
+            with self.subTest(name), mock.patch.object(backup_folder, name, side_effect=KeyboardInterrupt), \
+                    mock.patch("sys.argv", ["backup_folder.py", str(self.dir), str(self.backups)]), \
+                    mock.patch("files_common.signal.signal"), \
+                    contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+                backup_folder.main()
+            self.assertEqual(caught.exception.code, message)
 
 
 if __name__ == "__main__":

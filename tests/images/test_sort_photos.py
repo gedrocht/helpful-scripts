@@ -221,6 +221,24 @@ class SortPhotosTest(ScriptTest):
                 left = [path.read_bytes() for path in source.parent.rglob("*") if path.is_file()]
                 self.assertEqual(Counter(left), Counter(files))
 
+    def test_only_says_that_nothing_was_sorted_if_that_is_so(self):
+        self.make({"IMG_20210304_120000.jpg": "1", "unknown.jpg": "2"})
+
+        def interrupted(text):
+            if text.startswith("left alone"):
+                raise KeyboardInterrupt
+
+        for patch, message in ((mock.patch.object(sort_photos, "plan_sort", side_effect=KeyboardInterrupt),
+                                "Stopped. Nothing sorted."),
+                               (mock.patch.object(sort_photos, "say", interrupted), "Stopped.")):
+            with self.subTest(message), patch, \
+                    mock.patch("sys.argv", ["sort_photos.py", str(self.dir), str(self.dir / "sorted"), "--apply"]), \
+                    mock.patch("files_common.signal.signal"), \
+                    contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+                sort_photos.main()
+            self.assertEqual(caught.exception.code, message)
+        self.assertFalse((self.dir / "IMG_20210304_120000.jpg").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

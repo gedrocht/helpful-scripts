@@ -148,6 +148,21 @@ class PruneBackupsTest(ScriptTest):
             prune_backups.main()
         self.assertEqual(self.names(), ["a_2026-01-02_000000.zip", "a_2026-01-03_000000.zip"])
 
+    def test_counts_what_it_deleted_if_stopped_at_the_last_line(self):
+        self.zips("photos_2026-12-20_023000.zip", "photos_2026-12-21_023000.zip")
+
+        def interrupted(text):
+            if "MB freed" in text:
+                raise KeyboardInterrupt
+
+        with mock.patch.object(prune_backups, "say", interrupted), \
+                mock.patch("sys.argv", ["prune_backups.py", str(self.dir), "--latest", "1", "--daily", "0",
+                                        "--weekly", "0", "--monthly", "0", "--apply"]), \
+                mock.patch("files_common.signal.signal"), \
+                contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())), self.assertRaises(SystemExit) as caught:
+            prune_backups.main()
+        self.assertEqual(caught.exception.code, "Stopped. 1 backup(s) deleted.")
+
 
 if __name__ == "__main__":
     unittest.main()

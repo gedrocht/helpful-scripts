@@ -105,10 +105,10 @@ def prune(args):
                 deleted += 1
                 freed += size
                 say(f"  delete  {path.name}")
+        say(f"{deleted} backup(s) deleted, {freed / 1e6:,.1f} MB freed." if args.apply else
+            f"Preview only: {deleted} backup(s) would be deleted, {freed / 1e6:,.1f} MB. Add --apply to do it.")
     except KeyboardInterrupt:
         sys.exit(f"Stopped. {deleted if args.apply else 0} backup(s) deleted.")
-    say(f"{deleted} backup(s) deleted, {freed / 1e6:,.1f} MB freed." if args.apply else
-        f"Preview only: {deleted} backup(s) would be deleted, {freed / 1e6:,.1f} MB. Add --apply to do it.")
     if failed:
         sys.exit(1)
 
