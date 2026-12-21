@@ -30,6 +30,6 @@ The files end up in `~/restored/Documents`.
 - After saving, it reads the zip file back to check it. The file gets its final name only if the check passes.
 - If anything can't be read, it stops with an error and saves nothing, so a backup is never incomplete without telling you.
 - It leaves out links to folders, broken links and special files, and lists each one. A link to a file is saved as a copy of that file.
-- Each backup is a full copy, and old ones are never deleted.
+- Each backup is a full copy, and old ones are never deleted. [prune_backups](prune_backups.md) does that.
 - The zip file is not encrypted.
 - To run it every night, see [Run one on a schedule](../getting-started.md#run-one-on-a-schedule).

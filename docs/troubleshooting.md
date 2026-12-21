@@ -26,6 +26,26 @@ Choose a folder outside it, or the backup would include itself.
 
 Put options first, then `--`, then the rest: `bulk_rename.py --apply -- ~/Pictures/trip -copy ""`
 
+## Audio and image scripts
+
+They share many messages with the video scripts below.
+
+### "this is a video; save its sound with ... first"
+
+`trim_silence.py` and `split_audio.py` are only for audio files. [extract_audio](video/extract_audio.md) makes one.
+
+### "no pause near 0:30:00"
+
+`split_audio.py` found no quiet moment around that time, so listen to how that part ends. A different `--every` can help.
+
+### "Pillow is not installed"
+
+Run the `sudo apt install` command in the message. Outside Ubuntu, use `python3 -m pip install pillow`.
+
+### "can't read this picture"
+
+The file is damaged, or is a type that Pillow doesn't know, such as an iPhone's HEIC.
+
 ## Video scripts
 
 ### "ffmpeg is not installed" (or ffprobe, or gifsicle)
@@ -34,7 +54,7 @@ Run the `sudo apt install` command in the message.
 
 ### "No module named 'video_common'"
 
-The script was copied without `video_common.py`. Keep both in the same folder.
+The script was copied without `video_common.py`. Keep both in the same folder. For audio and image scripts, keep the `video` folder beside theirs.
 
 ### "already exists (add --overwrite to replace it)"
 

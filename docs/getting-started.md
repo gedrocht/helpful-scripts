@@ -2,8 +2,8 @@
 
 ## What you need
 
-- Python 3.8 or newer. Ubuntu 20.04 comes with 3.8. There are no Python packages to install.
-- For the video scripts, ffmpeg: `sudo apt install ffmpeg`. They work with version 4.2, the one in Ubuntu 20.04, and with newer ones.
+- Python 3.8 or newer. Ubuntu 20.04 comes with 3.8. Only `shrink_images.py` needs a Python package: `sudo apt install python3-pil`.
+- For the video and audio scripts, ffmpeg: `sudo apt install ffmpeg`. They work with version 4.2, the one in Ubuntu 20.04, and with newer ones.
 - Only for `video_to_gif.py --lossy`, gifsicle: `sudo apt install gifsicle`.
 
 ## Get the scripts
@@ -15,7 +15,7 @@ cd helpful-scripts
 
 The repository is private, so git asks for your GitHub user name and password. GitHub doesn't accept your normal password there: paste a [personal access token](https://github.com/settings/tokens) that can read this repository instead. To get later changes, run `git pull` in the folder.
 
-You can copy a file script anywhere and run it by itself. The video scripts need `video_common.py` in the same folder.
+You can copy a file script anywhere and run it by itself. The video scripts need `video_common.py` in the same folder, and the audio and image scripts need the `video` folder beside their own.
 
 ## Run a script
 
@@ -27,11 +27,14 @@ On Windows, use `python` instead of `python3`. Every script lists its options wi
 
 ## What the scripts do to your files
 
-- `bulk_rename.py` and `tidy_folder.py` only show what they would do. Add `--apply` to do it. There is no undo, so read the preview first.
+- `bulk_rename.py`, `tidy_folder.py`, `sort_photos.py` and `prune_backups.py` only show what they would do. Add `--apply` to do it. There is no undo, so read the preview first.
 - `find_duplicates.py` only lists files. `backup_folder.py` only adds a zip file.
-- The video scripts save a new file and never replace the original, even with `--overwrite`.
+- `check_videos.py` and the system scripts only look. They change nothing.
+- The other video, audio and image scripts save a new file and never replace the original, even with `--overwrite`.
 
 ## Options that the video scripts share
+
+The audio scripts, `shrink_images.py` and `remove_photo_info.py` have them too. `split_audio.py` and `check_videos.py` are different, as their pages explain.
 
 | Option | What it does |
 | --- | --- |
@@ -63,7 +66,7 @@ Open your schedule with `crontab -e` and use full paths. This makes a backup eve
 30 2 * * * python3 /home/you/helpful-scripts/scripts/files/backup_folder.py /home/you/Documents /mnt/backups >> /home/you/backup.log 2>&1
 ```
 
-Old backups are never deleted, so check now and then that the disk isn't filling up.
+Old backups are never deleted by this. To keep only some of each age, add [prune_backups](files/prune_backups.md#clean-up-after-every-backup).
 
 ## Exit codes
 
