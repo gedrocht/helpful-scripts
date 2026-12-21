@@ -13,7 +13,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends python3 ffmpeg >/dev/null
-      - run: |
-          ffmpeg -version | head -1
-          for v in t pts pts*TB; do echo "VAR $v"; ffmpeg -nostdin -v error -f lavfi -i sine=440:d=0.1 -af "aselect='not(isnan($v))+0*print($v)'" -f null - 2>&1 | head -3; done
-          cd tests && python3 -m unittest -v test_video_scripts.VideoScriptTest.test_sound_stays_in_step_after_gaps
+      - run: bash dbg/step.sh
