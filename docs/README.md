@@ -13,6 +13,7 @@ Start with [Getting started](getting-started.md) if you haven't used these scrip
 | [bulk_rename](files/bulk_rename.md) | Find and replace text in file names |
 | [tidy_folder](files/tidy_folder.md) | Sort loose files into subfolders by type |
 | [backup_folder](files/backup_folder.md) | Save a folder as a dated zip file |
+| [prune_backups](files/prune_backups.md) | Delete old backups, keeping some of each age |
 
 | Video scripts | |
 | --- | --- |
@@ -24,6 +25,24 @@ Start with [Getting started](getting-started.md) if you haven't used these scrip
 | [join_videos](video/join_videos.md) | Join videos end to end |
 | [extract_audio](video/extract_audio.md) | Save the sound as an audio file |
 | [preview_sheet](video/preview_sheet.md) | Make one picture with frames from across a video |
+| [check_videos](video/check_videos.md) | Find damaged or cut-off videos |
+
+| Audio scripts | |
+| --- | --- |
+| [clean_audio](audio/clean_audio.md) | Reduce background noise, rumble and hum |
+| [trim_silence](audio/trim_silence.md) | Shorten long pauses |
+| [split_audio](audio/split_audio.md) | Split long recordings and audiobooks into parts |
+
+| Image scripts | |
+| --- | --- |
+| [shrink_images](images/shrink_images.md) | Make pictures smaller, and convert them |
+| [remove_photo_info](images/remove_photo_info.md) | Remove hidden details, such as the location |
+| [sort_photos](images/sort_photos.md) | Sort photos into folders by date |
+
+| System scripts | |
+| --- | --- |
+| [check_server](system/check_server.md) | Check a Linux server for common problems |
+| [find_space](system/find_space.md) | Show what fills a disk |
 
 ## Changing the scripts
 
