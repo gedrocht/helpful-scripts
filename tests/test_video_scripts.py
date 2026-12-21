@@ -1,10 +1,13 @@
 import argparse
 import json
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -257,6 +260,96 @@ class VideoScriptTest(unittest.TestCase):
                 self.run_script("preview_sheet.py", "--", name)
                 self.run_script("trim_video.py", "--end", 1, "--exact", "--", name)
                 self.run_script("join_videos.py", "--", name, name)
+
+    def silences(self, path):
+        """Times when silence starts or ends, with gaps in the sound counted as silence."""
+        text = subprocess.run(["ffmpeg", "-nostdin", "-i", str(path), "-vn", "-af",
+                               "aresample=async=1:first_pts=0,silencedetect=d=0.5", "-f", "null", "-"],
+                              stderr=subprocess.PIPE).stderr.decode()
+        return [float(part.split()[0]) for part in re.split("silence_(?:start|end): ", text)[1:]]
+
+    def test_sound_stays_in_step_after_gaps(self):
+        source = self.dir / "gaps.mkv"
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=160x120:r=25:d=20", "-f", "lavfi", "-i", "sine=440:d=20", "-af",
+               "aselect='not(between(mod(t,8),3,5))'", "-c:v", "libx264", "-c:a", "pcm_s16le", source)
+        expected = self.silences(source)
+        self.assertEqual(len(expected), 4)
+        self.run_script("level_audio.py", source)
+        self.run_script("change_speed.py", 1, source)
+        for name in ("gaps-leveled.mkv", "gaps-1x.mp4"):
+            with self.subTest(name):
+                actual = self.silences(self.dir / name)
+                self.assertEqual(len(actual), 4)
+                for left, right in zip(actual, expected):
+                    self.assertAlmostEqual(left, right, delta=0.06)
+
+    def test_never_replaces_another_input(self):
+        shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
+        ffmpeg("-i", self.clip, "-t", 2, self.dir / "a.mp3")
+        before = (self.dir / "a.mp3").read_bytes()
+        self.run_script("extract_audio.py", "a.mp4", "a.mp3", "--overwrite", ok=False)
+        self.assertEqual((self.dir / "a.mp3").read_bytes(), before)
+
+    def test_two_inputs_never_share_an_output(self):
+        shutil.copy(str(self.clip), str(self.dir / "a.mp4"))
+        shutil.copy(str(self.silent), str(self.dir / "a.mkv"))
+        text = self.run_script("video_to_gif.py", "a.mp4", "a.mkv", "--overwrite", ok=False)
+        self.assertIn("just made from another input", text)
+        self.assertEqual(probe(self.dir / "a.gif")["streams"][0]["width"], 480)
+
+    def test_damaged_input_is_reported(self):
+        whole = self.dir / "whole.mp4"
+        ffmpeg("-i", self.clip, "-c", "copy", "-movflags", "+faststart", whole)
+        data = whole.read_bytes()
+        (self.dir / "cut.mp4").write_bytes(data[:len(data) // 2])
+        for script, extra in (("compress_video.py", ["--size", 90]), ("change_speed.py", [2]), ("level_audio.py", []),
+                              ("extract_audio.py", []), ("video_to_gif.py", ["--width", 64]),
+                              ("trim_video.py", ["--start", 1])):
+            with self.subTest(script):
+                self.assertIn("may be damaged", self.run_script(script, *extra, "cut.mp4", ok=False))
+        self.assertIn("may be damaged", self.run_script("join_videos.py", "cut.mp4", self.clip, ok=False))
+
+    def test_level_audio_keeps_cover_art(self):
+        ffmpeg("-f", "lavfi", "-i", "color=red:s=64x64", "-frames:v", 1, self.dir / "cover.png")
+        for ending in ("mp3", "m4a", "flac"):
+            with self.subTest(ending):
+                song = self.dir / f"song.{ending}"
+                ffmpeg("-i", self.clip, "-i", self.dir / "cover.png", "-map", "0:a", "-map", 1, "-c:v", "copy",
+                       "-disposition:v", "attached_pic", song)
+                self.run_script("level_audio.py", song)
+                self.assertEqual(sorted(probe(self.dir / f"song-leveled.{ending}")["kinds"]), ["audio", "video"])
+
+    def test_subtitles_fit_the_output_type(self):
+        (self.dir / "s.srt").write_text("1\n00:00:00,000 --> 00:00:02,000\nhi\n")
+        ffmpeg("-i", self.clip, "-i", self.dir / "s.srt", "-map", 0, "-map", 1, "-c", "copy", self.dir / "a.mkv")
+        self.run_script("level_audio.py", "a.mkv", "-o", "b.mp4")
+        self.run_script("trim_video.py", "b.mp4", "--end", 3, "-o", "c.mkv")
+        for name in ("b.mp4", "c.mkv"):
+            self.assertEqual(probe(self.dir / name)["kinds"], ["video", "audio", "subtitle"])
+
+    def test_picture_that_starts_late(self):
+        source = self.dir / "late.mp4"
+        ffmpeg("-itsoffset", 5, "-i", self.clip, "-i", self.clip, "-map", "0:v", "-map", "1:a", "-c", "copy", source)
+        self.run_script("compress_video.py", source, "--size", 90)
+        self.run_script("change_speed.py", 2, source)
+
+    def test_gif_without_a_picture_explains_itself(self):
+        self.assertIn("no picture", self.run_script("video_to_gif.py", self.clip, "--start", 5.995, "-o", self.dir, ok=False))
+
+    @unittest.skipUnless(os.name == "posix", "needs Unix signals")
+    def test_cleans_up_when_killed(self):
+        source = self.dir / "big.mp4"
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30:d=30", "-c:v", "libx264", "-preset", "ultrafast", source)
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number):
+                process = subprocess.Popen([sys.executable, str(SCRIPTS / "compress_video.py"), str(source),
+                                            "--preset", "veryslow"], stderr=subprocess.DEVNULL)
+                deadline = time.monotonic() + 20
+                while not list(self.dir.glob(".partial*")) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                process.send_signal(number)
+                self.assertEqual(process.wait(timeout=20), 1)
+                self.assertEqual([p.name for p in self.dir.iterdir()], ["big.mp4"])
 
 
 if __name__ == "__main__":

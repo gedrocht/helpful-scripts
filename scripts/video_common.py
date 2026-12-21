@@ -5,11 +5,17 @@ import json
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from fractions import Fraction
 from pathlib import Path
 
+# Fills gaps in the sound with silence. Without it, ffmpeg 4.2 closes the gaps and later sound comes too early.
+FILL_GAPS = "aresample=async=1:first_pts=0"
+MP4_TYPES = (".mp4", ".m4v", ".mov")
+TEXT_SUBTITLES = {"subrip", "ass", "ssa", "webvtt", "mov_text", "text"}
+WRITTEN = []  # results saved by this run
 HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 
 
@@ -111,6 +117,20 @@ class Media:
             raise VideoError("the length of this file is unknown")
         return self.duration
 
+    def length(self, tracks):
+        """Seconds that the longest of these tracks should last, or None if the file doesn't say."""
+        known = []
+        for track in tracks:
+            try:
+                if "duration" in track:
+                    known.append(float(track["duration"]))
+                else:  # Matroska files note it as 00:01:30.5
+                    hours, minutes, seconds = track["tags"]["DURATION"].split(":")
+                    known.append(int(hours) * 3600 + int(minutes) * 60 + float(seconds))
+            except (KeyError, ValueError):
+                return self.duration
+        return max(known, default=None)
+
     def fps(self):
         for key in ("avg_frame_rate", "r_frame_rate"):
             try:
@@ -146,6 +166,27 @@ class Media:
             note("Note: subtitles are not carried over.")
 
 
+def subtitle_options(media, kind):
+    """Carry subtitles over, converted if the output type needs another kind. Leave out what can't be."""
+    if not media.subtitles:
+        return []
+    names = {track.get("codec_name") for track in media.subtitles}
+    if kind == media.path.suffix.lower() or (kind == ".mkv" and "mov_text" not in names):
+        return ["-map", "0:s?", "-c:s", "copy"]
+    if names <= TEXT_SUBTITLES and kind in (*MP4_TYPES, ".mkv"):
+        return ["-map", "0:s?", "-c:s", "srt" if kind == ".mkv" else "mov_text"]
+    media.warn_if_subtitles()
+    return []
+
+
+def check_length(target, expected, slack=1.5):
+    """Report a result that is too short. ffmpeg calls it a success when a damaged input ends early."""
+    actual = Media(target).duration
+    if expected and actual is not None and actual < expected - max(slack, expected * 0.02):
+        raise VideoError(f"{target} was saved, but it lasts {actual:.1f} s instead of {expected:.1f} s. "
+                         "The original may be damaged, so check the result before you rely on it")
+
+
 def note(text):
     print(text, file=sys.stderr, flush=True)
 
@@ -156,7 +197,11 @@ def ffmpeg(*args):
     command = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
     if sys.stderr.isatty():
         command.append("-stats")
-    if subprocess.run(command + [str(arg) for arg in args]).returncode:
+    # The last argument is the output. ffmpeg 4.2 gives up with "Too many packets buffered" if one track starts
+    # much later than another, unless it may hold more of them.
+    *options, output = args
+    command += [*map(str, options), "-max_muxing_queue_size", "9999", str(output)]
+    if subprocess.run(command).returncode:
         raise VideoError("ffmpeg failed (see the messages above)")
 
 
@@ -180,18 +225,22 @@ def safe_output(target, sources, overwrite):
     if not target.parent.is_dir():
         raise VideoError(f"folder not found: {target.parent}")
     if target.exists():
-        if any(target.samefile(source) for source in sources):
+        # Every input of this run is protected, not only the one being converted.
+        if any(target.samefile(source) for source in sources if Path(source).exists()):
             raise VideoError("the output would replace the original; choose another name")
+        if any(target.samefile(done) for done in WRITTEN if done.exists()):
+            raise VideoError(f"{target} was just made from another input; convert this one separately with -o")
         if target.is_dir():
             raise VideoError(f"{target} is a folder")
-        if not overwrite:
-            raise VideoError(f"{target} already exists (add --overwrite to replace it)")
+    if os.path.lexists(target) and not overwrite:
+        raise VideoError(f"{target} already exists (add --overwrite to replace it)")
     partial = target.with_name(f".partial-{os.getpid()}{target.suffix}")
     try:
         yield partial
         if not partial.is_file() or not partial.stat().st_size:
             raise VideoError("ffmpeg produced nothing")
         os.replace(partial, target)
+        WRITTEN.append(target)
     finally:
         if partial.exists():
             partial.unlink()
@@ -239,15 +288,23 @@ def require_type(target, *extensions):
         raise VideoError(f"the output name must end in {' or '.join(extensions)}")
 
 
-def allow_any_file_name():
-    """Don't crash when printing a name that isn't valid text."""
+def stop(_signal, _frame):
+    sys.exit("Stopped.")
+
+
+def prepare():
+    """Print any file name without crashing, and clean up when killed or when an SSH session drops."""
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="backslashreplace")
+    for name in ("SIGTERM", "SIGHUP"):
+        # nohup ignores SIGHUP on purpose, so leave that alone.
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
+            signal.signal(getattr(signal, name), stop)
 
 
 def run(action):
     """Run a script's action and turn known problems into a short message."""
-    allow_any_file_name()
+    prepare()
     try:
         action()
     except (VideoError, OSError) as error:
@@ -258,7 +315,7 @@ def run(action):
 
 def run_each(args, action):
     """Run action on every input. One bad file doesn't stop the rest."""
-    allow_any_file_name()
+    prepare()
     if args.output and len(args.inputs) > 1 and not args.output.is_dir():
         sys.exit("Error: with several files, --output must be an existing folder")
     failed = 0

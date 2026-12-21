@@ -2,8 +2,8 @@
 """Save the sound of videos as audio files."""
 import argparse
 
-from video_common import (Media, VideoError, add_file_arguments, audio_codec, choose_output, ffmpeg, number,
-                          report, require_type, run_each, safe_output)
+from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output,
+                          ffmpeg, number, report, require_type, run_each, safe_output)
 
 ORIGINAL = {"aac": ".m4a", "alac": ".m4a", "mp3": ".mp3", "opus": ".opus", "vorbis": ".ogg", "flac": ".flac",
             "ac3": ".ac3", "eac3": ".eac3", "pcm_s16le": ".wav"}
@@ -27,9 +27,10 @@ def extract(path, args):
         options = ["-c:a", codec, "-ac", channels] + (["-b:a", bitrate] if bitrate else [])
     target = choose_output(path, args.output, "", extension)
     require_type(target, extension)
-    with safe_output(target, [path], args.overwrite) as partial:
+    with safe_output(target, args.inputs, args.overwrite) as partial:
         ffmpeg("-i", media.source, "-map", f"0:a:{args.track - 1}", *options, "-map_chapters", "-1", partial)
     report(target)
+    check_length(target, media.length([track]))
 
 
 def main():

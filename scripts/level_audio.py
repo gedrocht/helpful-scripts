@@ -6,8 +6,9 @@ import math
 import re
 import subprocess
 
-from video_common import (Media, VideoError, add_file_arguments, audio_codec, choose_output, ffmpeg, note,
-                          number, report, run_each, safe_output, track_names)
+from video_common import (FILL_GAPS, MP4_TYPES, Media, VideoError, add_file_arguments, audio_codec, check_length,
+                          choose_output, ffmpeg, note, number, report, run_each, safe_output, subtitle_options,
+                          track_names)
 
 # Compressor settings. Sound is first brought to REFERENCE, so the thresholds suit any recording.
 REFERENCE = -20
@@ -16,10 +17,11 @@ STRENGTH = {
     "medium": "acompressor=threshold=-28dB:ratio=3:attack=15:release=300:knee=6",
     "strong": "acompressor=threshold=-34dB:ratio=6:attack=8:release=250:knee=6",
 }
+COVER_ART = (*MP4_TYPES, ".mp3", ".m4a", ".flac")  # types that ffmpeg can copy a cover picture into
 KEEP = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".mp3", ".m4a", ".flac", ".wav", ".ogg", ".opus"}
 
 
-def measure(media, track, filters=""):
+def measure(media, track, filters):
     """Return ffmpeg's loudness figures for one audio track, or None if it is silent."""
     result = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-i", media.source, "-map", f"0:a:{track}",
@@ -49,14 +51,14 @@ def level(path, args):
     kind = target.suffix.lower()
     if kind not in KEEP:
         raise VideoError(f"can't write {kind} files; use .mp4 or .mkv")
-    with safe_output(target, [path], args.overwrite) as partial:
+    with safe_output(target, args.inputs, args.overwrite) as partial:
         graph, options, summary = [], track_names(media.audio), []
         for index, track in enumerate(media.audio):
             note(f"Measuring audio track {index + 1} of {len(media.audio)}...")
-            before = measure(media, index)
-            filters = ""
+            filters = f"{FILL_GAPS},"
+            before = measure(media, index, filters)
             if before:
-                filters = f"volume={REFERENCE - before['input_i']:.2f}dB,{STRENGTH[args.strength]},"
+                filters += f"volume={REFERENCE - before['input_i']:.2f}dB,{STRENGTH[args.strength]},"
             after = before and measure(media, index, filters)
             if not after:
                 options += ["-map", f"0:a:{index}"]
@@ -74,13 +76,14 @@ def level(path, args):
             options += ["-map", f"[a{index}]", f"-c:a:{index}", codec]
             options += [f"-b:a:{index}", bitrate] if bitrate else []
             summary.append(f"loudness range {before['input_lra']:.1f} to {after['input_lra']:.1f} LU")
-        extras = ["-map", "0:s?", "-map", "0:t?"] if kind == ".mkv" else ["-map", "0:s?"]
-        if kind in (".mp4", ".m4v", ".mov"):
+        extras = subtitle_options(media, kind) + (["-map", "0:t?"] if kind == ".mkv" else [])
+        if kind in MP4_TYPES:
             extras += ["-movflags", "+faststart"]
         if graph:
             graph = ["-filter_complex", ";".join(graph)]
-        ffmpeg("-i", media.source, *graph, "-map", "0:V?", "-c", "copy", *options, *extras, partial)
+        ffmpeg("-i", media.source, *graph, "-map", "0:v?" if kind in COVER_ART else "0:V?", "-c", "copy", *options, *extras, partial)
     report(target, "".join(f", {text}" for text in summary))
+    check_length(target, media.length(media.audio + ([media.video] if media.video else [])))
 
 
 def main():
