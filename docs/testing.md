@@ -17,6 +17,7 @@ Tests mirror the scripts: `scripts/files/tidy_folder.py` is tested by `tests/fil
 | `tests/test_repository.py` | Rules for all scripts: each has tests, works with `--help`, is in the README, and avoids syntax newer than Python 3.8 |
 | `tests/files/test_random_folders.py` | Runs the file scripts on random folders and checks that no file is lost or changed. `RANDOM_ROUNDS=4000` tries more |
 | `tests/video/test_shared_behavior.py` | What several video scripts promise, such as never replacing the original |
+| `tests/webapp/` | The web app: signing in, the folders it may use, and running and stopping scripts |
 | `tests/helpers.py`, `tests/video/media.py` | Code that tests share, such as `run_script` and the sample clips |
 
 For a new category, add a folder to `scripts/` and one with the same name to `tests/`. The one in `tests/` needs an empty `__init__.py`, or its tests are not found.

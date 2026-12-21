@@ -17,6 +17,10 @@ A video script uses the helpers in `video_common.py`, which take care of most of
 
 A file script uses `files_common.py`. `folder_argument` refuses empty names, `say` prints without failing when the output is cut off by `| head`, `carry_out` goes through the changes and says how far it got if it is stopped, and `run` handles Ctrl+C and dropped SSH sessions.
 
+## In the web app
+
+A new script appears in [the web app](web-app.md) by itself. For an option that takes a file or folder, use `Path`, `path_argument` or `folder_argument` as its type, so that the web app checks the path. A preview has to end with a line that starts with `Preview only:` and the number of changes.
+
 ## Documentation
 
 1. Add a page with the script's name in the folder in `docs/` that matches the script's folder. Copy an existing one for the headings. It has to mention every option.
