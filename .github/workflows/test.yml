@@ -4,25 +4,16 @@ permissions:
   contents: read
 jobs:
   debug:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:20.04", "ubuntu:26.04"]
     runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -yq --no-install-recommends ffmpeg >/dev/null
+      - run: apt-get update -q >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends python3 ffmpeg >/dev/null
       - run: |
-          cd "$(mktemp -d)"
-          sel="aselect='not(between(mod(t,8),3,5))'"
-          make() { ffmpeg -nostdin -v error -y -f lavfi -i testsrc2=s=160x120:r=25:d=20 -f lavfi -i sine=440:d=20 -af "$2" -c:v libx264 $3 -c:a pcm_s16le $1.mkv; }
-          make plain "$sel"
-          make vfr "$sel" "-fps_mode:a passthrough" || true
-          make small "asetnsamples=1024,$sel"
-          for f in plain vfr small; do
-            [ -f $f.mkv ] || continue
-            echo "SAMPLE $f"
-            ffprobe -v error -select_streams a -show_entries packet=pts_time -of csv=p=0 $f.mkv | awk -F, 'NR>1&&$1-p>0.2{print "GAP",p,$1}{p=$1}END{print "PACKETS",NR,"LAST",p}'
-            for af in silencedetect=d=0.5 aresample=async=1:first_pts=0,silencedetect=d=0.5 aresample=async=1:min_hard_comp=0.1:first_pts=0,silencedetect=d=0.5; do
-              echo "FILTER $af"
-              ffmpeg -hide_banner -nostdin -i $f.mkv -vn -af $af -f null - 2>&1 | grep -E 'silence_|rror' || echo "NONE"
-            done
-            for s in "level_audio.py" "change_speed.py 1"; do python3 $GITHUB_WORKSPACE/scripts/$s $f.mkv 2>&1 | tail -2; done
-            for o in $f-leveled.mkv $f-1x.mp4; do echo "RESULT $o"; ffmpeg -hide_banner -nostdin -i $o -vn -af aresample=async=1:first_pts=0,silencedetect=d=0.5 -f null - 2>&1 | grep silence_ || echo NONE; done
-          done
+          ffmpeg -version | head -1
+          for v in t pts pts*TB; do echo "VAR $v"; ffmpeg -nostdin -v error -f lavfi -i sine=440:d=0.1 -af "aselect='not(isnan($v))+0*print($v)'" -f null - 2>&1 | head -3; done
+          cd tests && python3 -m unittest -v test_video_scripts.VideoScriptTest.test_sound_stays_in_step_after_gaps
