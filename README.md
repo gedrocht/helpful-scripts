@@ -1,6 +1,6 @@
 # Helpful scripts
 
-Small command-line scripts for everyday file chores. They need Python 3.9 or newer and nothing else.
+Small command-line scripts for everyday file chores. They need Python 3.8 or newer (the version that comes with Ubuntu 20.04) and nothing else.
 
 | Script | What it does | Changes your files? |
 | --- | --- | --- |
