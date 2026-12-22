@@ -28,6 +28,8 @@ class ChangeSoundTest(VideoScriptTest):
         # The first half of the clip is quiet, so there the new sound is what counts. Later only the old one is left.
         self.assertGreater(mean_volume(self.dir / "100.mkv", 1, 1), mean_volume(self.dir / "10.mkv", 1, 1) + 6)
         self.assertGreater(mean_volume(self.dir / "10.mkv", 4, 1), -30)
+        # Mixing must not halve the old sound. ffmpeg takes 3 dB off when one channel becomes two, so that is fine.
+        self.assertAlmostEqual(mean_volume(self.dir / "10.mkv", 4, 1), mean_volume(self.clip, 4, 1), delta=4)
 
     def test_other_types(self):
         self.run_script("change_sound.py", self.silent, "--sound", self.clip, "--keep", "-o", self.dir)

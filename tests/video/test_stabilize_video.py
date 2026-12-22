@@ -1,8 +1,11 @@
+import argparse
 import unittest
+from unittest import mock
 
 from tests.video.media import VideoScriptTest, colors, ffmpeg, probe
 
-from video_common import has_filter
+import stabilize_video
+from video_common import CrashError, has_filter
 
 
 class StabilizeVideoTest(VideoScriptTest):
@@ -25,6 +28,16 @@ class StabilizeVideoTest(VideoScriptTest):
         pictures = [colors(path, at / 25, 40, 24) for at in range(10, 16)]
         return sum(abs(a - b) for before, after in zip(pictures, pictures[1:]) for one, two in zip(before, after)
                    for a, b in zip(one, two))
+
+    def test_tries_again_after_a_crash_but_only_once(self):
+        args = argparse.Namespace(inputs=[self.clip], output=None, overwrite=False, strength="light", keep_edges=False)
+        with mock.patch.multiple(stabilize_video, has_filter=lambda name: True, ffmpeg=mock.DEFAULT, note=mock.DEFAULT), \
+                mock.patch.object(stabilize_video, "redraw", side_effect=[CrashError, None, CrashError, CrashError]) as redraw:
+            stabilize_video.stabilize(self.clip, args)
+            self.assertEqual(redraw.call_count, 2)
+            with self.assertRaises(CrashError):
+                stabilize_video.stabilize(self.clip, args)
+
 
 if __name__ == "__main__":
     unittest.main()
