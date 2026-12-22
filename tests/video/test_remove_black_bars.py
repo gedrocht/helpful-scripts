@@ -31,6 +31,8 @@ class RemoveBlackBarsTest(VideoScriptTest):
     def test_refusals(self):
         self.assertIn("no black bars", self.cut("null", ok=False))
         self.assertIn("whole picture is black", self.cut("drawbox=t=fill:c=black", ok=False))
+        ffmpeg("-i", self.clip, "-frames:v", 1, "-an", self.dir / "a.mp4")
+        self.assertIn("too short", self.run_script("remove_black_bars.py", "a.mp4", ok=False))
         self.assertEqual(self.names(), ["a.mp4"])
 
 if __name__ == "__main__":

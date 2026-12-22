@@ -20,14 +20,17 @@ def stabilize(path, args):
     smoothing, shakiness = STRENGTHS[args.strength]
     width, height = even_size(media)
     target = choose_output(path, args.output, "-steady", ".mp4")
+    # Both filters take colors apart in planes. A GIF has none, and crashes version 1.1.0 of vid.stab.
+    planes = "format=yuv420p"
     with tempfile.TemporaryDirectory() as folder:
         moves = filter_value(Path(folder, "moves.trf").as_posix())
         note("Step 1 of 2: measuring the movement...")
         ffmpeg("-i", media.source, "-map", "0:V:0", "-vf",
-               f"scale={width}:{height},setsar=1,vidstabdetect=shakiness={shakiness}:result={moves}", "-f", "null", "-")
+               f"scale={width}:{height},setsar=1,{planes},vidstabdetect=shakiness={shakiness}:result={moves}",
+               "-f", "null", "-")
         note("Step 2 of 2: undoing it...")
         edges = "optzoom=0:crop=black" if args.keep_edges else "optzoom=1"
-        graph = (f"[in]vidstabtransform=input={moves}:smoothing={smoothing}:{edges}:interpol=bicubic,"
+        graph = (f"[in]{planes},vidstabtransform=input={moves}:smoothing={smoothing}:{edges}:interpol=bicubic,"
                  "unsharp=5:5:0.4:3:3:0[out]")
         try:
             redraw(media, target, graph, args, args.inputs)

@@ -15,6 +15,7 @@ def find_picture(media, limit):
     width, height = even_size(media)
     length = media.need_duration()
     left, top, right, bottom = width, height, 0, 0
+    measured = False
     for index in range(LOOKS):
         start = length * (index + 0.5) / LOOKS
         # metadata prints to stdout in a fixed form. The log on stderr isn't the same in every version.
@@ -25,10 +26,13 @@ def find_picture(media, limit):
         text = result.stdout.decode("utf-8", "replace")
         found = {side: [int(value) for value in re.findall(rf"^lavfi\.cropdetect\.{side}=(\d+)", text, re.M)]
                  for side in ("x1", "x2", "y1", "y2")}
+        measured = measured or all(found.values())
         # A black moment has its sides the wrong way around.
         if all(found.values()) and found["x2"][-1] > found["x1"][-1] and found["y2"][-1] > found["y1"][-1]:
             left, right = min(left, found["x1"][-1]), max(right, found["x2"][-1])
             top, bottom = min(top, found["y1"][-1]), max(bottom, found["y2"][-1])
+    if not measured:
+        raise VideoError("this video is too short to measure the bars")
     if right <= left or bottom <= top:
         raise VideoError("the whole picture is black")
     left, top = left + left % 2, top + top % 2

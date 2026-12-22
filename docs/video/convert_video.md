@@ -38,5 +38,6 @@ Give `--to`, `--codec` or both, or `-o` with a name.
 
 - To make a video smaller, use [compress_video](compress_video.md), which can also aim for a size. To save only the sound, use [extract_audio](extract_audio.md).
 - All audio tracks are kept. They are copied if the file type can hold them, and encoded again if not. Text subtitles are kept in MP4, MOV and MKV.
+- AV1 is very slow with the ffmpeg of Ubuntu 20.04. In a test with 4 processor cores, one minute in 720p would have taken almost three hours. Newer versions are much faster. VP9 is the better choice there.
 - DNxHR needs a picture of at least 256x120 pixels.
 - HDR videos lose their HDR colors when the picture is encoded again.
