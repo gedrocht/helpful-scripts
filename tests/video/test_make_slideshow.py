@@ -50,6 +50,8 @@ class MakeSlideshowTest(VideoScriptTest):
         picture = colors(self.dir / "out.mp4", 0.5, 1, 9)
         self.assertGreater(picture[3][0], picture[3][2])
         self.assertGreater(picture[5][2], picture[5][0])
+        # The video itself must not ask to be turned again.
+        self.assertNotIn("rotat", str(probe(self.dir / "out.mp4")))
 
     def test_refusals(self):
         self.make({"a.txt": "words", "b.jpg": "no picture"})

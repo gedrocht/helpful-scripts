@@ -1,10 +1,12 @@
 import struct
 import unittest
+import zlib
 
 import tests.helpers  # noqa: F401  (makes the scripts importable)
 from tests.images.pictures import chunk, exif, jpeg, part, png, webp
 
-from image_common import CAMERA_IFD, DATE_TAKEN, ORIENTATION, DamagedImage, find_exif, jpeg_parts, png_parts, read_tags
+from image_common import (CAMERA_IFD, DATE_TAKEN, ORIENTATION, DamagedImage, find_exif, jpeg_parts, png_parts, read_tags,
+                          without_turn)
 
 
 class ImageCommonTest(unittest.TestCase):
@@ -20,6 +22,20 @@ class ImageCommonTest(unittest.TestCase):
                     self.assertEqual(tags[ORIENTATION], 6)
                     self.assertEqual(tags[0x0110], "PhoneCam 9000")
                     self.assertEqual(read_tags(find_exif(data), tags[CAMERA_IFD])[DATE_TAKEN], "2021:03:04 12:00:00")
+
+    def test_without_turn(self):
+        for order in "<>":
+            block = exif(orientation=6, order=order)
+            for data in (jpeg(part(0xE1, b"Exif\0\0" + block)), png(chunk(b"eXIf", block)), webp((b"EXIF", block))):
+                changed = without_turn(data)
+                self.assertEqual(len(changed), len(data))
+                before, after = read_tags(find_exif(data)), read_tags(find_exif(changed))
+                self.assertEqual(after, {**before, ORIENTATION: 1})
+        for name, start, end in png_parts(without_turn(png(chunk(b"eXIf", block)))):
+            if name == b"eXIf":
+                changed = without_turn(png(chunk(b"eXIf", block)))
+                self.assertEqual(changed[end - 4:end], struct.pack(">I", zlib.crc32(changed[start + 4:end - 4])))
+        self.assertEqual(without_turn(jpeg()), jpeg())
 
     def test_files_without_exif(self):
         for data in (b"", b"text", jpeg(), png(), webp((b"VP8 ", b"x")), b"\0\0\0\x18ftypheic"):
