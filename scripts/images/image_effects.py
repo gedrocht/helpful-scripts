@@ -3,7 +3,7 @@
 import argparse
 import tempfile
 
-from image_common import upright_filter
+from image_common import upright
 from effects_common import EFFECTS, add_effect_arguments
 from video_common import (Media, VideoError, add_file_arguments, choose_output, even, ffmpeg, plain_copy, report, require_type,
                           run_each, safe_output)
@@ -24,7 +24,7 @@ def add_effect(path, args):
             raise VideoError("can't read this picture. It may be damaged")
         if picture.duration and picture.duration > 0.1:
             raise VideoError("this moves; use scripts/video/video_effects.py")
-        turn = upright_filter(path)
+        turn = upright(copy)
         width, height = picture.video["width"], picture.video["height"]
         if "transpose" in turn:
             width, height = height, width
@@ -37,8 +37,7 @@ def add_effect(path, args):
                  "[back]lutrgb=r=255:g=255:b=255:a=255[white];[white][front]overlay=format=rgb[in];"
                  + EFFECTS[args.effect](width, height, args.strength / 100))
         with safe_output(target, args.inputs, args.overwrite) as partial:
-            # -noautorotate, because newer versions of ffmpeg would turn the photo a second time.
-            ffmpeg("-noautorotate", "-i", copy, "-filter_complex", graph, "-map", "[out]", "-frames:v", 1,
+            ffmpeg("-i", copy, "-filter_complex", graph, "-map", "[out]", "-frames:v", 1,
                    *FORMATS[target.suffix.lower()], partial)
     report(target, f", {width}x{height}")
 

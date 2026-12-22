@@ -6,6 +6,7 @@ from tests.images.pictures import exif
 from tests.video.media import colors, ffmpeg, needs_ffmpeg, probe, sides
 
 from effects_common import EFFECTS
+from image_common import ORIENTATION, find_exif, read_tags
 
 
 @needs_ffmpeg
@@ -33,6 +34,8 @@ class ImageEffectsTest(ScriptTest):
         top, bottom = colors(self.dir / "b-vignette.jpg", 0, 1, 2)
         self.assertGreater(top[0], top[2])
         self.assertGreater(bottom[2], bottom[0])
+        # The result itself must not ask to be turned again.
+        self.assertIn(read_tags(find_exif((self.dir / "b-vignette.jpg").read_bytes())).get(ORIENTATION, 1), (0, 1))
 
     def test_see_through_parts_become_white(self):
         ffmpeg("-f", "lavfi", "-i", "color=red@0:s=50x50,format=rgba", "-frames:v", 1, self.dir / "clear.png")

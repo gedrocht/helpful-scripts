@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Turn sound into something to look at: a picture of its waveform, or a video that moves with it."""
 import argparse
+import sys
 import tempfile
 from pathlib import Path
 
 import audio_common  # noqa: F401  (makes the video helpers importable)
+
+# Photos say in hidden details which way up they are.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "images"))
+
+from image_common import upright
 from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output, even, ffmpeg, h264,
                           number, plain_copy, report, require_type, run_each, safe_output)
 
@@ -59,7 +65,8 @@ def draw(path, args):
             if not Media(copy).video:
                 raise VideoError(f"{args.background} isn't a picture")
             inputs = ["-loop", 1, "-framerate", FPS, "-i", copy] if not still else ["-i", copy]
-            back = f"[1:v]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[back]"
+            back = (f"[1:v]{upright(copy)}scale={width}:{height}:force_original_aspect_ratio=increase,"
+                    f"crop={width}:{height},setsar=1[back]")
         else:
             shade = COLORS["white" if args.color == "black" else "black"]
             inputs, back = [], f"color={shade}:s={width}x{height}:r={FPS}[back]"
@@ -71,7 +78,8 @@ def draw(path, args):
             # Black is 16 in most video, and has to become 0 here.
             red, green, blue = (int(COLORS[args.color][place:place + 2], 16) for place in (2, 4, 6))
             graph = (f"{back};[0:a:0]{'anull[a]' if still else 'asplit[a][sound]'};{drawing(args.style, width, height)},"
-                     f"format=gray,lutyuv=y='clip((val-18)*1.15,0,255)',setsar=1,split[mask][copy];[copy]format=rgba,lutrgb=r={red}:g={green}:b={blue}[paint];"
+                     f"format=gray,lutyuv=y='clip((val-18)*1.15,0,255)',setsar=1,split[mask][copy];"
+                     f"[copy]format=rgba,lutrgb=r={red}:g={green}:b={blue}[paint];"
                      "[paint][mask]alphamerge[lines];[back][lines]overlay=shortest=1:format=auto,")
         with safe_output(target, sources, args.overwrite) as partial:
             if still:

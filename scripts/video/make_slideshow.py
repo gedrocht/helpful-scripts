@@ -8,7 +8,7 @@ from pathlib import Path
 # Photos say in hidden details which way up they are.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "images"))
 
-from image_common import upright_filter
+from image_common import upright
 from video_common import (Media, VideoError, add_output_arguments, audio_codec, check_length, choose_output, ffmpeg,
                           h264, note, number, plain_copy, report, require_type, run, safe_output)
 
@@ -23,7 +23,7 @@ def slide(path, target, args, folder, width, height):
         raise VideoError("this isn't a picture")
     frames = round(args.seconds * FPS)
     size = f"{width}:{height}"
-    graph = (f"[0:v]{upright_filter(path)}format=yuv444p,split[back][front];"
+    graph = (f"[0:v]{upright(copy)}format=yuv444p,split[back][front];"
              f"[back]scale={size}:force_original_aspect_ratio=increase,crop={size},gblur=sigma={width / 50:.1f},"
              f"eq=brightness=-0.15[soft];[front]scale={size}:force_original_aspect_ratio=decrease[whole];"
              "[soft][whole]overlay=(W-w)/2:(H-h)/2,setsar=1,")
@@ -36,8 +36,7 @@ def slide(path, target, args, folder, width, height):
     if args.fade:
         length = min(args.fade, args.seconds / 2)
         graph += f",fade=t=in:st=0:d={length:.3f},fade=t=out:st={args.seconds - length:.3f}:d={length:.3f}"
-    # -noautorotate, because newer versions of ffmpeg would turn the photo a second time.
-    ffmpeg("-noautorotate", "-i", copy, "-filter_complex", f"{graph},format=yuv420p[v]", "-map", "[v]", "-frames:v", frames,
+    ffmpeg("-i", copy, "-filter_complex", f"{graph},format=yuv420p[v]", "-map", "[v]", "-frames:v", frames,
            "-r", FPS, "-video_track_timescale", 15360, *h264(), target)
 
 

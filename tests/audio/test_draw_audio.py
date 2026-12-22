@@ -1,6 +1,7 @@
 import unittest
 
 from tests.audio.recordings import AudioScriptTest
+from tests.images.pictures import exif
 from tests.video.media import colors, ffmpeg, probe, sides
 
 
@@ -35,6 +36,17 @@ class DrawAudioTest(AudioScriptTest):
                         "-o", "c.mp4")
         self.assertAlmostEqual(probe(self.dir / "c.mp4")["seconds"], 3, delta=0.3)
         self.assertGreater(colors(self.dir / "c.mp4", 1, 5, 5)[4][2], 180)
+
+    def test_a_phone_photo_is_shown_upright(self):
+        ffmpeg("-f", "lavfi", "-i", "color=red:s=100x80", "-f", "lavfi", "-i", "color=blue:s=100x80", "-filter_complex",
+               "hstack", "-frames:v", 1, self.dir / "a.jpg")
+        data, tags = (self.dir / "a.jpg").read_bytes(), b"Exif\0\0" + exif(orientation=6)
+        (self.dir / "a.jpg").write_bytes(data[:2] + b"\xff\xe1" + (len(tags) + 2).to_bytes(2, "big") + tags + data[2:])
+        self.run_script("draw_audio.py", "wave", self.tone, "--background", "a.jpg", "--width", 80, "--height", 200, "-o", "a.mp4")
+        picture = colors(self.dir / "a.mp4", 1, 1, 9)
+        self.assertGreater(picture[0][0], picture[0][2])  # red at the top
+        self.assertGreater(picture[8][2], picture[8][0])
+        self.assertNotIn("rotat", str(probe(self.dir / "a.mp4")))
 
     def test_sound_of_a_video(self):
         self.run_script("draw_audio.py", "waveform", self.clip, "-o", "a.jpg")

@@ -4,6 +4,7 @@ Reads the parts that JPEG, PNG and WebP files are made of, and the details that 
 """
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 # The image scripts save files the same way as the video ones: never over the original, and only when complete.
@@ -130,15 +131,23 @@ def find_exif(data):
     return None
 
 
-def upright_filter(path):
-    """Return the ffmpeg filter that turns a photo the right way up, with a comma after it, or nothing."""
+def upright(path):
+    """Return the ffmpeg filter that turns a photo the right way up, with a comma after it, or nothing.
+
+    path is a copy. It no longer says that it has to be turned afterwards, because newer versions of ffmpeg would do that
+    too, and ffmpeg 9 even passes it on to the result.
+    """
     turns = {2: "hflip", 3: "hflip,vflip", 4: "vflip", 5: "transpose=0", 6: "transpose=1", 7: "transpose=3",
              8: "transpose=2"}
+    data = Path(path).read_bytes()
     try:
-        turn = turns.get(read_tags(find_exif(Path(path).read_bytes())).get(ORIENTATION))
+        turn = turns.get(read_tags(find_exif(data)).get(ORIENTATION))
     except DamagedImage:
         turn = None  # ffmpeg decides whether it can be shown
-    return f"{turn}," if turn else ""
+    if not turn:
+        return ""
+    Path(path).write_bytes(without_turn(data))
+    return f"{turn},"
 
 
 def read_tags(exif, offset=None):
@@ -175,3 +184,22 @@ def read_tags(exif, offset=None):
     except struct.error:
         pass  # keep what was readable
     return tags
+
+
+def without_turn(data):
+    """Return the bytes of a photo, changed so that it no longer says that it has to be turned."""
+    exif = find_exif(data)
+    if ORIENTATION not in read_tags(exif):
+        return data
+    order = "<" if exif[:2] == b"II" else ">"
+    entry = struct.unpack(order + "I", exif[4:8])[0] + 2
+    while struct.unpack(order + "H", exif[entry:entry + 2])[0] != ORIENTATION:
+        entry += 12
+    upright = struct.pack(order + "HIHH", 3, 1, 1, 0)
+    changed = data.replace(exif, exif[:entry + 2] + upright + exif[entry + 12:], 1)
+    if picture_type(data) == "png":
+        for name, start, end in png_parts(changed):
+            if name == b"eXIf":
+                checksum = struct.pack(">I", zlib.crc32(changed[start + 4:end - 4]))
+                return changed[:end - 4] + checksum + changed[end:]
+    return changed
