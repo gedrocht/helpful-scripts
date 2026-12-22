@@ -103,7 +103,7 @@ def verify(args):
     old = read_list(target)
     # Now, because reading every file can take hours, and all of that is lost if the list can't be saved.
     write_list(target.with_name(f"{LIST}.partial-test"), {})
-    target.with_name(f"{LIST}.partial-test").unlink()
+    target.with_name(f"{LIST}.partial-test").unlink(missing_ok=True)  # another check can run at the same time
     unreadable = []
 
     def failed(inside, err):

@@ -23,6 +23,8 @@ class CsvTest(unittest.TestCase):
             table = parse_csv(first + "name;price\nann;1,5\n")
             self.assertEqual((table.columns, table.rows, table.separator), (["name", "price"], [["ann", "1,5"]], ";"))
         self.assertEqual(parse_csv("sep=x,b\n1,2\n").columns, ["sep=x", "b"])
+        with self.assertRaisesRegex(VideoError, "line 3 isn't"):
+            parse_csv('sep=;\na;b\n1;"x"y\n')
 
     def test_uneven_rows_keep_every_value(self):
         table = parse_csv("a,b\n1\n\n1,2,3\n")

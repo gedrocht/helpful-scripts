@@ -110,15 +110,17 @@ def unique(names):
 def parse_csv(text, separator=None):
     """Return the Table in a CSV text. The first row holds the column names, and blank lines are skipped."""
     # Excel can begin a file with a line such as "sep=;", which says what is between the columns.
+    skipped = 0
     if marked := re.match(r'"?sep=([^\r\n"])"?\r?\n', text, re.I):
         separator, text = separator or marked[1], text[marked.end():]
+        skipped = 1
     # strict, because a quote that is never closed would otherwise swallow the rest of the file.
     separator = separator or guess_separator(text)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
     try:
         rows = [row for row in reader if row]
     except csv.Error as error:
-        raise VideoError(f"line {reader.line_num} isn't valid CSV: {error}") from None
+        raise VideoError(f"line {reader.line_num + skipped} isn't valid CSV: {error}") from None
     if not rows:
         raise VideoError("this file is empty")
     width = max(map(len, rows))
