@@ -37,11 +37,22 @@ class LogsTest(unittest.TestCase):
     def test_auto_follows_the_terminal(self):
         for terminal, environment, colored in ((True, {}, True), (True, {"NO_COLOR": "1"}, False), (False, {}, False)):
             with mock.patch.object(self.stream, "isatty", return_value=terminal), \
+                    mock.patch.object(logs, "understands_colors", return_value=True), \
                     mock.patch.dict(os.environ, environment):
                 os.environ.pop("NO_COLOR", None) if not environment else None
                 self.stream.seek(0)
                 self.stream.truncate()
                 self.assertEqual("\x1b" in self.log(), colored)
+
+    def test_no_colors_where_the_terminal_shows_them_as_text(self):
+        with mock.patch.object(self.stream, "isatty", return_value=True), \
+                mock.patch.object(logs, "understands_colors", return_value=False):
+            self.assertNotIn("\x1b", self.log())
+
+    @unittest.skipUnless(os.name == "nt", "only Windows has to be asked")
+    def test_asking_windows_about_colors(self):
+        with tempfile.TemporaryFile() as file:  # which isn't a console
+            self.assertFalse(logs.understands_colors(file))
 
     def test_json(self):
         entry = json.loads(self.log("naïve\n", options={"style": "json"}, seconds=1.5, path=Path("a")))
@@ -70,6 +81,7 @@ class LogsTest(unittest.TestCase):
                     self.log(f"event {number}", options={"file": path})
             self.assertEqual(json.loads(path.read_text().splitlines()[-1])["message"], "event 5")
             self.assertTrue(Path(folder, "web.log.1").is_file())
+            self.assertLessEqual(set(Path(folder).iterdir()), set(logs.names(path)))
             if os.name == "posix":
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             logs.set_up("helpful.test", stream=self.stream)  # Windows can't delete an open file

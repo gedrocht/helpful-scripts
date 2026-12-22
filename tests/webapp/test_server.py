@@ -523,6 +523,10 @@ class StartTest(ScriptTest):
         with mock.patch.object(server, "Folders", side_effect=OSError("stop here")) as made, self.assertRaises(SystemExit):
             self.main("--folder", self.dir, "--password-file", self.dir / "settings" / "password.json")
         self.assertEqual(made.call_args[0], ([self.dir], [ROOT, self.dir / "settings"]))
+        log = self.dir / "web.log"
+        with mock.patch.object(server, "Folders", side_effect=OSError("stop here")) as made, self.assertRaises(SystemExit):
+            self.main("--folder", self.dir, "--password-file", self.dir / "settings" / "password.json", "--log-file", log)
+        self.assertLessEqual({log, self.dir / "web.log.1", self.dir / "web.log.5"}, set(made.call_args[0][1]))
 
     def test_choosing_a_password(self):
         file = self.dir / "password.json"
@@ -549,6 +553,8 @@ class StartTest(ScriptTest):
         self.assertIn("Removed postman", self.run_server("--remove-token", "postman", *where))
         self.assertIn("no token called postman", self.run_server("--remove-token", "postman", *where, ok=False))
         self.assertIn("only works with", self.run_server("--read-only", *where, ok=False))
+        both = self.run_server("--new-token", "new", "--remove-token", "grafana", *where, ok=False)
+        self.assertIn("not allowed with", both)
         self.make({"web-tokens.json": '{"a": 1}'})
         self.assertIn("is damaged", self.run_server("--list-tokens", *where, ok=False))
         self.assertFalse((self.dir / "password.json").exists())

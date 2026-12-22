@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -723,7 +724,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def start_from(self):
         """Return the character from which the caller wants the output. A browser that lost the connection says it too."""
-        text = self.headers.get("Last-Event-ID") or self.query.partition("from=")[2]
+        text = self.headers.get("Last-Event-ID") or parse_qs(self.query).get("from", [""])[0]
         return int(text) if re.fullmatch(r"[0-9]{1,9}", text) else 0
 
     # What the API can do. Each returns (status, content), or None if it has sent the answer itself.
@@ -935,10 +936,11 @@ def main():
     parser.add_argument("--password-file", type=Path, default=PASSWORD_FILE, metavar="PATH",
                         help="where the password's hash is kept (default: in .config in your home folder)")
     tokens = parser.add_argument_group("access tokens for programs that use the API")
-    tokens.add_argument("--new-token", metavar="NAME", help="make a token, print it once and stop")
+    change = tokens.add_mutually_exclusive_group()  # or one of them would be left out without a word
+    change.add_argument("--new-token", metavar="NAME", help="make a token, print it once and stop")
+    change.add_argument("--list-tokens", action="store_true", help="show the names of the tokens and stop")
+    change.add_argument("--remove-token", metavar="NAME", help="make a token useless and stop")
     tokens.add_argument("--read-only", action="store_true", help="with --new-token: it can look, but not run scripts")
-    tokens.add_argument("--list-tokens", action="store_true", help="show the names of the tokens and stop")
-    tokens.add_argument("--remove-token", metavar="NAME", help="make a token useless and stop")
     logging_group = parser.add_argument_group("what is logged")
     logging_group.add_argument("--log-format", choices=logs.FORMATS, default="auto",
                                help="how it looks here (default: auto, which means in color on a terminal)")
@@ -965,7 +967,7 @@ def main():
             save_password(args.password_file, password)
             print(f"Password: {password}\nIt is shown only this once. Choose your own with --set-password.\n")
         doorkeeper = Doorkeeper(*load_password(args.password_file))
-        folders = Folders(args.folder, [ROOT, args.password_file.parent, *([args.log_file] if args.log_file else [])])
+        folders = Folders(args.folder, [ROOT, args.password_file.parent, *logs.names(args.log_file)])
         logs.set_up(log.name, args.log_format, args.log_level, args.log_file)
         known.read()  # so that a damaged file is noticed now
         runner = Runner(read_scripts(), folders)

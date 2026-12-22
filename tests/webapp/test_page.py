@@ -206,6 +206,7 @@ class RunTest(PageTest):
         self.status("Finished")
         self.assertEqual(self.names(), ["1.jpg"])
         expect(self.button("Apply these changes")).to_have_count(0)
+        expect(self.page.locator("main")).not_to_contain_text("null")
 
     def test_a_changed_form_needs_a_new_preview(self):
         self.make({"a.txt": "1"})
@@ -272,6 +273,27 @@ class RunTest(PageTest):
         self.assertEqual(len(lost), 1)
         self.assertEqual(self.page.locator("pre.output").text_content().count("a.txt"), 1)
 
+    def test_keeps_trying_when_the_web_app_is_away_for_a_while(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        away = {"events": 0, "run": 0}
+        self.page.route("**/events?*", lambda route: self.fail_once(away, "events", route, status=502))
+        self.page.route(re.compile(r"/runs/\w+$"), lambda route: self.fail_once(away, "run", route))
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        self.status("Finished")
+        self.assertEqual(away["events"], 1)
+        self.assertGreaterEqual(away["run"], 2)
+
+    @staticmethod
+    def fail_once(counts, name, route, status=None):
+        counts[name] += 1
+        if counts[name] > 1:
+            route.continue_()
+        elif status:
+            route.fulfill(status=status)
+        else:
+            route.abort()
+
     def test_shows_the_request_to_the_api(self):
         self.make({"it's.txt": "1"})
         self.enter("find_duplicates")
@@ -331,7 +353,7 @@ class ApiPageTest(PageTest):
         self.enter()
         self.page.get_by_role("link", name="API", exact=True).click()
         expect(self.page.get_by_role("heading", name="Helpful scripts")).to_be_visible()
-        # The checks of the API's own description are in test_openapi.py. This is about the page and its limits.
+        # The checks of the API's own description are in test_api.py. This is about the page and its limits.
         self.page.locator("#tag-files_scripts, [id^='operations-tag-files_scripts']").first.click()
         block = self.page.locator("#operations-files_scripts-find_duplicates")
         block.locator("button").first.click()
