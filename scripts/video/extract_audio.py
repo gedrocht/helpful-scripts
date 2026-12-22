@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save the sound of videos as audio files."""
+"""Save the sound of videos as audio files, or convert audio files to another type."""
 import argparse
 
 from video_common import (Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output,
@@ -8,6 +8,13 @@ from video_common import (Media, VideoError, add_file_arguments, audio_codec, ch
 # The file type that suits each codec when the sound is copied. Anything else goes into .mka, which takes them all.
 ORIGINAL = {"aac": ".m4a", "alac": ".m4a", "mp3": ".mp3", "opus": ".opus", "vorbis": ".ogg", "flac": ".flac",
             "ac3": ".ac3", "eac3": ".eac3", "pcm_s16le": ".wav"}
+
+
+def bitrate_for(usual, quality):
+    """Return a bitrate such as "192k" for a quality, given the one that is usual for this type and number of channels."""
+    if usual == "192k":  # MP3 knows only certain steps, and 320 is its highest
+        return {"high": "320k", "medium": usual, "low": "112k"}[quality]
+    return f"{min(510, round(int(usual[:-1]) * {'high': 1.6, 'medium': 1, 'low': 0.6}[quality]))}k"
 
 
 def extract(path, args):
@@ -26,7 +33,7 @@ def extract(path, args):
         if extension in (".mp3", ".opus"):
             channels = min(channels, 2)  # surround sound isn't reliable in these
         codec, bitrate = audio_codec(extension, channels)
-        options = ["-c:a", codec, "-ac", channels] + (["-b:a", bitrate] if bitrate else [])
+        options = ["-c:a", codec, "-ac", channels] + (["-b:a", bitrate_for(bitrate, args.quality)] if bitrate else [])
     target = choose_output(path, args.output, "", extension)
     require_type(target, extension)
     with safe_output(target, args.inputs, args.overwrite) as partial:
@@ -40,6 +47,8 @@ def main():
     add_file_arguments(parser)
     parser.add_argument("--format", choices=["mp3", "m4a", "opus", "flac", "wav", "original"], default="mp3",
                         help="original copies the sound without quality loss (default: mp3)")
+    parser.add_argument("--quality", choices=["high", "medium", "low"], default="medium",
+                        help="for MP3, M4A and Opus; lower makes smaller files (default: medium)")
     parser.add_argument("--track", type=number(1, 99, int), default=1, help="which audio track (default: 1)")
     run_each(parser.parse_args(), extract)
 
