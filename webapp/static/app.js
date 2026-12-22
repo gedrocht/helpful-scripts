@@ -363,9 +363,14 @@ function showRun(box, job, watch) {
   const stop = el("button", {onclick: async () => {
     stop.disabled = true;
     stop.textContent = "Stopping";
-    await call(`/runs/${job.id}/stop`, {}).catch((error) => { problem.textContent = error.message; });
+    await call(`/runs/${job.id}/stop`, {}).catch((error) => {
+      problem.textContent = error.message;
+      stop.disabled = false;
+      stop.textContent = "Stop";
+    });
   }}, "Stop");
   const next = el("div");
+  let over = false;
 
   const draw = (now) => {
     dot.className = `dot ${now.status}`;
@@ -382,6 +387,7 @@ function showRun(box, job, watch) {
           if (page === shown) watch(run);
         } catch (error) {
           problem.textContent = error.message;
+          button.disabled = false; // such as when too many scripts are running just now
         }
       }}, "Apply these changes");
       next.replaceChildren(el("div", {className: "apply"},
@@ -389,6 +395,8 @@ function showRun(box, job, watch) {
     }
   };
   const follow = () => {
+    live?.close();
+    if (page !== shown || !text.isConnected || document.hidden || over) return;
     const events = new EventSource(`${API}/runs/${job.id}/events?from=${job.length}`);
     live = events;
     const listen = (kind, action) => events.addEventListener(kind, (event) => {
@@ -402,16 +410,19 @@ function showRun(box, job, watch) {
     listen("output", (now) => {
       const atEnd = text.scrollHeight - text.scrollTop - text.clientHeight < 40;
       text.append(now.output);
+      job.length = now.length;
       if (atEnd) text.scrollTop = text.scrollHeight;
     });
     listen("status", draw);
     listen("end", (now) => {
+      over = true;
       events.close();
       draw(now);
     });
     // The browser connects again by itself, and goes on where it was. It gives up only if the server refuses.
+    const current = () => page === shown && text.isConnected && live === events;
     events.onerror = async () => {
-      if (page !== shown || !text.isConnected) {
+      if (!current()) {
         events.close();
         return;
       }
@@ -421,15 +432,16 @@ function showRun(box, job, watch) {
       }
       try {
         const now = await call(`/runs/${job.id}`); // which says why, or shows the way in
-        if (page !== shown || !text.isConnected) return;
+        if (!current()) return;
         text.textContent = now.output;
         Object.assign(job, now);
+        over = now.status !== "running";
         draw(now);
-        if (now.status === "running") setTimeout(() => page === shown && text.isConnected && follow(), 4000);
+        if (!over) setTimeout(() => current() && follow(), 4000);
       } catch (error) {
-        if (page !== shown || !text.isConnected) return;
+        if (!current()) return;
         problem.textContent = error.message;
-        setTimeout(() => page === shown && text.isConnected && events.onerror(), 4000);
+        setTimeout(() => current() && events.onerror(), 4000);
       }
     };
   };
@@ -438,7 +450,14 @@ function showRun(box, job, watch) {
     // Unlike el, this would write out a null.
     ...job.applies ? [] : [el("details", {}, el("summary", {}, "The same with the API"), el("pre", {}, asRequest(job)))]);
   draw(job);
-  if (job.status === "running") follow();
+  if (job.status !== "running") return;
+  follow();
+  // A browser opens only 6 connections to one address, for all tabs together. Tabs that nobody sees must not keep them.
+  const look = () => {
+    if (page !== shown || !text.isConnected) document.removeEventListener("visibilitychange", look);
+    else follow(); // which only closes the connection if the tab is hidden now
+  };
+  document.addEventListener("visibilitychange", look);
 }
 
 // How to start this from a terminal, for people who want to write a program that does it.

@@ -44,8 +44,9 @@ class Tokens:
         except ValueError:
             data = None
         if not isinstance(data, dict) or not all(
-                isinstance(token, dict) and isinstance(token.get("hash"), str)
-                and isinstance(token.get("read_only"), bool) for token in data.values()):
+                isinstance(token, dict) and re.fullmatch("[0-9a-f]{64}", str(token.get("hash")))
+                and isinstance(token.get("read_only"), bool) and type(token.get("created")) is int
+                and 0 <= token["created"] < 2 ** 32 for token in data.values()):
             raise DamagedTokens(f"{self.path} is damaged. Delete it, and make new tokens with --new-token")
         return data
 
