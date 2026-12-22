@@ -35,6 +35,9 @@ def kept_parts(start, end, removed):
 def remove(media, target, start, end, args):
     """Save the video from start to end without the parts from --remove. It is encoded again."""
     require_type(target, ".mp4", ".mkv", ".mov")
+    if all(first >= end or last <= start for first, last in args.remove):
+        raise VideoError(f"--remove has nothing to do: the video is only {clock(end)} long" if start == 0 else
+                         "--remove has nothing to do between --start and --end")
     parts = kept_parts(start, end, args.remove)
     if not parts:
         raise VideoError("--remove leaves nothing of the video")
@@ -48,8 +51,9 @@ def remove(media, target, start, end, args):
     order = ""
     for n, (first, last) in enumerate(parts):
         times = f"start={first:.3f}:end={last:.3f}"
-        graph.append(f"[v{n}]trim={times},setpts=PTS-STARTPTS[vp{n}]")
-        graph += [f"[a{track}_{n}]atrim={times},asetpts=PTS-STARTPTS[ap{track}_{n}]" for track in range(tracks)]
+        # Counted from the start of the part and not from its first picture, which can come later than the sound.
+        graph.append(f"[v{n}]trim={times},setpts=PTS-{first:.3f}/TB[vp{n}]")
+        graph += [f"[a{track}_{n}]atrim={times},asetpts=PTS-{first:.3f}/TB[ap{track}_{n}]" for track in range(tracks)]
         order += f"[vp{n}]" + "".join(f"[ap{track}_{n}]" for track in range(tracks))
     outputs = "".join(f"[a{track}]" for track in range(tracks))
     graph.append(f"{order}concat=n={count}:v=1:a={tracks}[v]{outputs}")

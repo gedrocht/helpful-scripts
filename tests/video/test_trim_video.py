@@ -1,6 +1,6 @@
 import unittest
 
-from tests.video.media import VideoScriptTest, ffmpeg, mean_volume, probe
+from tests.video.media import VideoScriptTest, colors, ffmpeg, mean_volume, probe
 
 from trim_video import kept_parts
 
@@ -45,8 +45,20 @@ class TrimVideoTest(VideoScriptTest):
         self.run_script("trim_video.py", self.silent, "--remove", "0-1", "-o", "silent.mp4")
         self.assertAlmostEqual(probe(self.dir / "silent.mp4")["seconds"], 1, delta=0.1)
 
+    def test_remove_keeps_sound_and_picture_together(self):
+        # White from second 2.5, and before that no picture at all. The sound gets loud at 3.
+        ffmpeg("-f", "lavfi", "-i", "color=white:s=64x64:r=10:d=6,drawbox=t=fill:c=black:enable='lt(t,3)'", "-i", self.clip,
+               "-filter_complex", "[0:v]trim=start=2.5[v]", "-map", "[v]", "-map", "1:a", "-vsync", "vfr", "-c:v", "libx264",
+               self.dir / "a.mkv")
+        self.run_script("trim_video.py", "a.mkv", "--remove", "1-2", "-o", "out.mp4")
+        # Both change after 2 of the 5 seconds.
+        self.assertLess(colors(self.dir / "out.mp4", 1.8)[0][0], 60)
+        self.assertGreater(colors(self.dir / "out.mp4", 2.2)[0][0], 200)
+        self.assertLess(mean_volume(self.dir / "out.mp4", 1.5, 0.4), -30)
+        self.assertGreater(mean_volume(self.dir / "out.mp4", 2.1, 0.4), -26)
+
     def test_remove_refuses_nonsense(self):
-        for part, message in (("0-10", "leaves nothing"), ("5", "with a - between"), ("3-2", "must be after"),
+        for part, message in (("0-10", "leaves nothing"), ("8-9", "only 0:00:06 long"), ("5", "with a - between"), ("3-2", "must be after"),
                               ("a-b", "not a time")):
             with self.subTest(part):
                 text = self.run_script("trim_video.py", self.clip, "--remove", part, "-o", "a.mp4", ok=False)

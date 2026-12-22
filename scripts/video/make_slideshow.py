@@ -19,8 +19,6 @@ FPS = 30
 def slide(path, target, args, folder, width, height):
     """Write one picture as a short video."""
     copy = plain_copy(path, folder)
-    if not Media(copy).video:
-        raise VideoError("this isn't a picture")
     frames = round(args.seconds * FPS)
     size = f"{width}:{height}"
     graph = (f"[0:v]{upright(copy)}format=yuv444p,split[back][front];"
@@ -53,6 +51,13 @@ def make(args):
     total = round(args.seconds * FPS) / FPS * len(args.inputs)
     with tempfile.TemporaryDirectory() as folder:
         names = []
+        # All of them first, so that a wrong one at the end doesn't cost the time for the others.
+        for path in args.inputs:
+            try:
+                if not Media(plain_copy(path, folder)).video:
+                    raise VideoError("this isn't a picture")
+            except VideoError as error:
+                raise VideoError(f"{path}: {error}") from None
         for index, path in enumerate(args.inputs, 1):
             note(f"Picture {index} of {len(args.inputs)}...")
             names.append(f"{index}.mp4")

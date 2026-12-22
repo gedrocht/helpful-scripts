@@ -3,8 +3,9 @@
 import argparse
 import subprocess
 
-from video_common import (MP4_TYPES, Media, VideoError, add_file_arguments, audio_codec, check_length, choose_output,
-                          ffmpeg, note, report, require, require_type, run_each, safe_output, subtitle_options)
+from video_common import (FILL_GAPS, MP4_TYPES, Media, VideoError, add_file_arguments, audio_codec, check_length,
+                          choose_output, ffmpeg, note, report, require, require_type, run_each, safe_output, subtitle_options,
+                          track_names)
 
 # Encoder options for each codec, and the options for each quality.
 CODECS = {
@@ -35,19 +36,39 @@ TYPES = {
 PROBED = {"hevc": "h265", "dnxhd": "dnxhr"}  # what ffprobe calls some of them
 
 
+def starts_late(media, track):
+    """Tell whether an audio track starts after the picture."""
+    try:
+        return float(track["start_time"]) - float(media.video["start_time"]) > 0.05
+    except (KeyError, ValueError):
+        return False
+
+
 def sound_options(media, kind):
-    """Copy each audio track if the file type can hold it, and encode the others."""
-    options = []
+    """Copy each audio track if the file type can hold it, and encode the others. Also choose the tracks."""
+    maps, options, graph = [], [], []
     for index, track in enumerate(media.audio):
-        if track.get("codec_name") in TYPES[kind][1]:
-            options += [f"-c:a:{index}", "copy"]
+        copied = track.get("codec_name") in TYPES[kind][1]
+        # Neither AVI nor uncompressed sound in MOV says when each sound is played. Gaps need real silence there, or
+        # everything after them comes too early.
+        plain = copied and track.get("codec_name") == "pcm_s16le" and kind in ("avi", "mov")
+        if plain or kind == "avi" and (not copied or starts_late(media, track)):
+            graph.append(f"[0:a:{index}]{FILL_GAPS}[a{index}]")
+            maps += ["-map", f"[a{index}]"]
+            copied = False
+        else:
+            maps += ["-map", f"0:a:{index}"]
+        if copied or plain:
+            options += [f"-c:a:{index}", "copy" if copied else "pcm_s16le"]
             continue
         channels = track.get("channels", 2)
         if kind in ("webm", "avi"):
             channels = min(channels, 2)  # surround sound isn't reliable in these
         codec, bitrate = audio_codec(".mp3" if kind == "avi" else f".{kind}", channels)
         options += [f"-c:a:{index}", codec, f"-b:a:{index}", bitrate, f"-ac:a:{index}", channels]
-    return options
+    if graph:
+        return ["-filter_complex", ";".join(graph), *maps, *options, *track_names(media.audio)]
+    return [*maps, *options]
 
 
 def picture_options(media, kind, wanted, quality):
@@ -102,7 +123,7 @@ def convert(path, args):
     if f".{kind}" in MP4_TYPES:
         options += ["-movflags", "+faststart"]
     with safe_output(target, args.inputs, args.overwrite) as partial:
-        ffmpeg("-i", media.source, "-map", "0:V:0", "-map", "0:a?", *options, *sound_options(media, kind),
+        ffmpeg("-i", media.source, "-map", "0:V:0", *options, *sound_options(media, kind),
                *subtitle_options(media, f".{kind}"), partial)
     report(target, f", {codec}, picture {'copied without loss' if options[1] == 'copy' else 'encoded again'}")
     check_length(target, media.length([media.video, *media.audio]))
