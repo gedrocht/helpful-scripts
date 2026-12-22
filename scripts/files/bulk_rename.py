@@ -18,12 +18,15 @@ def plan_renames(folder, find, replace, regex=False):
     entries = sorted(Path(folder).iterdir())
     existing = {p.name for p in entries}
     longest = name_limit(folder)
-    for old in (p for p in entries if p.is_file()):
+    # Hidden files are left alone, because programs look for their settings under those exact names.
+    for old in (p for p in entries if p.is_file() and not p.name.startswith(".")):
         new_name = pattern.sub(replacement, old.name)
         if new_name == old.name:
             continue
         if new_name in ("", ".", "..") or "/" in new_name or "\\" in new_name:
             raise ValueError(f"{old.name!r} would get an invalid name: {new_name!r}")
+        if new_name.startswith("."):
+            raise ValueError(f"{old.name!r} would become a hidden file: {new_name!r}")
         if name_length(new_name) > longest:
             raise ValueError(f"the new name for {old.name!r} is too long ({name_length(new_name)}, at most {longest})")
         plan.append((old, old.with_name(new_name)))

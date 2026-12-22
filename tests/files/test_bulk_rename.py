@@ -18,6 +18,16 @@ from bulk_rename import plan_renames
 class BulkRenameTest(ScriptTest):
     category = "files"
 
+    def test_hidden_files_are_left_alone(self):
+        self.make({".bashrc": "settings", "bash notes.txt": "notes"})
+        self.assertEqual([(old.name, new.name) for old, new in plan_renames(self.dir, "bash", "shell")],
+                         [("bash notes.txt", "shell notes.txt")])
+
+    def test_files_do_not_become_hidden(self):
+        self.make({"IMG.jpg": "photo"})
+        with self.assertRaisesRegex(ValueError, "hidden"):
+            plan_renames(self.dir, "IMG", "")
+
     def test_previews_then_applies(self):
         self.make({"IMG_1.jpg": "1", "other.txt": "2"})
         self.assertIn("Preview only: 1", self.run_script("bulk_rename.py", self.dir, "IMG_", "trip-"))
