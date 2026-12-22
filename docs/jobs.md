@@ -42,7 +42,7 @@ With `try` in front of a line, the job carries on when that script fails. The jo
 helpful job schedule nightly 2:30
 ```
 
-This prints a line to add to your schedule, and how. On Windows, it prints a command for the Task Scheduler. It changes nothing itself.
+This prints a line to add to your schedule, and how. On Windows, it prints a command for the Task Scheduler, to paste into a command prompt (cmd) and not into PowerShell. It changes nothing itself.
 
 Scheduled jobs run with `--quiet`, so they print nothing unless something fails. Then they print everything from that run, which cron mails to you if the computer is set up to send mail.
 
@@ -74,4 +74,5 @@ To delete a job, delete its file.
 - Every line is read before the first script starts. A misspelled script name stops the job before it does anything.
 - A job that is still running can't be started a second time.
 - Ctrl+C stops the job and the script that is running, which removes its unfinished files. On Windows, ending the job in another way can leave a file whose name starts with `.partial-`.
+- If the job itself is ended by force, with `kill -9` or in the Task Manager, the script that was running carries on alone. Wait for it or end it too before you start the job again.
 - The log is `~/.config/helpful-scripts/logs/nightly.log`. Only you can read it. After 5 MB it starts again, and the full one is kept as `nightly.old.log`.

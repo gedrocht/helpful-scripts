@@ -76,8 +76,8 @@ class CatalogTest(CommandTest):
 class StartTest(CommandTest):
     def test_a_script_gets_everything_as_it_was_typed(self):
         self.make({"a/x--help.txt": "", "a/y z.txt": ""})
-        self.helpful("bulk_rename", "--apply", "--", "a", "--help", " *")
-        self.assertEqual(self.names(), ["a/x *.txt", "a/y z.txt"])
+        self.helpful("bulk_rename", "--apply", "--", "a", "--help", " %&")
+        self.assertEqual(self.names(), ["a/x %&.txt", "a/y z.txt"])
 
     def test_exit_codes_and_help_are_those_of_the_script(self):
         self.assertIn("usage: tidy_folder.py", self.helpful("tidy_folder", "--help"))

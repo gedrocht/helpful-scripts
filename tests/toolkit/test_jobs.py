@@ -224,6 +224,19 @@ class ManageTest(JobTest):
                 jobs.schedule(args)
             self.assertIn(r"0 14 * * * '/a b/100\%' ", " ".join(call[0][0] for call in say.call_args_list))
 
+    def test_the_line_for_cmd(self):
+        line = jobs.for_cmd(["x", "/TR", subprocess.list2cmdline([r"C:\it's a & b\h.py", "job"]), "a&b"])
+        self.assertEqual(line, r"""x /TR "\"C:\it's a ^& b\h.py\" job" a^&b""")
+
+    @unittest.skipUnless(os.name == "nt", "needs Windows")
+    def test_cmd_passes_the_line_on(self):
+        show = self.dir / "show.py"
+        show.write_text("import sys; print(ascii(sys.argv[1:]))")
+        words = ["/TR", subprocess.list2cmdline([r"C:\it's a & (b)\h.py", "job", "run"]), "a&b", "c d"]
+        result = subprocess.run(f'cmd /d /s /c "{jobs.for_cmd([sys.executable, str(show), *words])}"',
+                                capture_output=True)
+        self.assertEqual(result.stdout.decode().strip(), ascii(words), result.stderr)
+
     def test_mistakes_are_explained(self):
         self.assertIn("no job called x", self.helpful("job", "run", "x", ok=False))
         self.assertIn("use only letters", self.helpful("job", "new", "../x", ok=False))

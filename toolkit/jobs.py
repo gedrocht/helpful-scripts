@@ -336,6 +336,19 @@ def show_log(args):
     say(text[start:].replace("\r\n", "\n").rstrip())
 
 
+def for_cmd(command):
+    """Return a list of words as one line that can be pasted into cmd, the Windows command prompt."""
+    result, quoted = "", False
+    for char in subprocess.list2cmdline(command):
+        # cmd doesn't know \" for a quote inside quotes. It ends the quotes there, and then & would end the command.
+        if char == '"':
+            quoted = not quoted
+        elif not quoted and char in "&|<>^":
+            result += "^"
+        result += char
+    return result
+
+
 def schedule(args):
     """Print how to run a job every day. Changes nothing, because the schedule is the system's."""
     read(args.name)
@@ -343,9 +356,9 @@ def schedule(args):
     command = [sys.executable, str(catalog.ROOT / "helpful.py"), "job", "run", args.name, "--quiet"]
     if os.name == "nt":
         inner = subprocess.list2cmdline(command)
-        say("Paste this into a command prompt (cmd). The job then runs every day while you are signed in:\n")
-        say("  " + subprocess.list2cmdline(["schtasks", "/Create", "/TN", f"helpful {args.name}", "/SC", "DAILY",
-                                            "/ST", f"{hour:02}:{minute:02}", "/TR", inner]))
+        say("Paste this into a command prompt (cmd, not PowerShell). The job then runs every day while you are signed in:\n")
+        say("  " + for_cmd(["schtasks", "/Create", "/TN", f"helpful {args.name}", "/SC", "DAILY",
+                            "/ST", f"{hour:02}:{minute:02}", "/TR", inner]))
         return
     line = " ".join(map(shlex.quote, command)).replace("%", r"\%")  # cron takes a % for a new line
     say('Open your schedule with "crontab -e" and add this line. The job then runs every day:\n')

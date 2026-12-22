@@ -22,7 +22,7 @@ cd ~/Videos
 helpful compress_video *.mov --size 720
 ```
 
-On Windows, `helpful install` changes nothing. It tells you which folder to add to your Path, and where.
+On Windows, `helpful install` changes nothing. It tells you which folder to add to your Path, and where. Open a new terminal afterwards.
 
 `install --remove` takes the link away again. If you move the folder with the scripts, run `install` once more from its new place.
 
@@ -60,4 +60,5 @@ The exit code is 1 if something is missing that a script can't do without.
 
 - `compress-video`, `Compress_Video` and `compress_video.py` all mean `compress_video`.
 - A script behaves the same as when you start it by itself, with the same exit codes. The longer way, such as `python3 scripts/video/compress_video.py`, keeps working.
+- On Windows, the terminal doesn't turn `*.mov` into the names of your files, so a script says that it can't find `*.mov`. Type the names, or put the line in [a job](jobs.md), where `*` works everywhere.
 - The scripts themselves don't need this command. You can still copy one somewhere else, [with its shared code](getting-started.md#get-the-scripts).

@@ -79,6 +79,7 @@ def install(args):
         say(f'Windows finds "helpful" once its folder is in your Path. {"Remove" if args.remove else "Add"} this one:')
         say(f"  {catalog.ROOT}")
         say('Search the Start menu for "environment variables", choose Path under your account and press Edit.')
+        say("Then open a new terminal, because those that are open keep the old Path.")
         return
     if os.path.lexists(LINK) and not is_ours():
         raise catalog.Problem(f"{LINK} is something else, so it was left alone")
