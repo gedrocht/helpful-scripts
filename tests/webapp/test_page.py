@@ -376,7 +376,12 @@ class RunTest(PageTest):
                 self.status("Finished")
                 results = self.page.get_by_role("region", name="Results", exact=True)
                 expect(results.locator(tag)).to_have_count(1)
-                self.page.wait_for_function(f"document.querySelector('.results {tag}')?.{size} > 0")
+                # Not wait_for_function, because the page's security rules stop it whenever it has to look twice.
+                results.locator(tag).evaluate("""(item, size) => new Promise((done, failed) => {
+                    const end = Date.now() + 20000;
+                    const look = () => item[size] > 0 ? done() : Date.now() > end ? failed(Error(size)) : setTimeout(look, 50);
+                    look();
+                })""", size)
                 with self.page.expect_download() as saving:
                     results.get_by_role("link", name="Save").click()
                 made = self.runner.find(run["id"]).results.found[0][0]
