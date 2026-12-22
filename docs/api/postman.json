@@ -1870,32 +1870,11 @@
      "response": []
     },
     {
-     "name": "Remove a finished run from the list",
-     "request": {
-      "method": "DELETE",
-      "header": [],
-      "description": "The files that it made stay.",
-      "url": {
-       "raw": "{{address}}/api/v1/runs/{{run}}",
-       "host": [
-        "{{address}}"
-       ],
-       "path": [
-        "api",
-        "v1",
-        "runs",
-        "{{run}}"
-       ]
-      }
-     },
-     "response": []
-    },
-    {
      "name": "Follow a run live",
      "request": {
       "method": "GET",
       "header": [],
-      "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run.",
+      "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run. `status` leaves out `options` and `command`, which stay the same.",
       "url": {
        "raw": "{{address}}/api/v1/runs/{{run}}/events",
        "host": [
@@ -1962,6 +1941,27 @@
         "runs",
         "{{run}}",
         "stop"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Remove a finished run from the list",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "description": "The files that it made stay.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}"
        ]
       }
      },

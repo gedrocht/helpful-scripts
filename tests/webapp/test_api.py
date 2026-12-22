@@ -37,6 +37,9 @@ class TokenTest(WebTest):
         self.addCleanup(connection.close)
         connection.request("POST", f"{API}/runs/{run['id']}/stop", headers={"Authorization": f"bearer {token}"})
         self.assertEqual(connection.getresponse().status, 202)
+        connection.request("POST", f"{API}/runs/{run['id']}/stop", headers={
+            "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        self.assertEqual(connection.getresponse().status, 202)
         self.assertIn('"token": "postman"', self.logged.getvalue())
         self.assertNotIn(token, self.logged.getvalue())
 
@@ -60,7 +63,8 @@ class TokenTest(WebTest):
         token = self.tokens.add("grafana", read_only=True)
         for path in ("/info", "/runs", "/scripts", "/metrics"):
             self.assertEqual(self.bearer(token, "GET", path)[0], 200)
-        self.assertEqual(self.bearer(token, "POST", "/files", {"path": str(self.dir)})[0], 200)
+        for path in ("/files", "/files?x=1"):
+            self.assertEqual(self.bearer(token, "POST", path, {"path": str(self.dir)})[0], 200)
         job = self.runner.start("find_duplicates", {"folder": str(self.dir)})
         for method, path in (("POST", "/scripts/find_duplicates/runs"), ("POST", f"/runs/{job.id}/stop"),
                              ("POST", f"/runs/{job.id}/apply"), ("DELETE", f"/runs/{job.id}"), ("DELETE", "/session")):
@@ -72,7 +76,9 @@ class TokenTest(WebTest):
         self.assertEqual(self.bearer(token, "POST", "/files", {}, Origin="http://evil.example")[0], 403)
 
     def test_a_damaged_file_is_explained(self):
-        for text in ("{", "[]", '{"a": {"hash": 1, "read_only": true}}', '{"a": {"hash": "x"}}'):
+        for text in ("{", "[]", '{"a": {"hash": 1, "read_only": true}}', '{"a": {"hash": "x"}}',
+                     f'{{"a": {{"hash": "{"é" * 64}", "read_only": true, "created": 1}}}}',
+                     f'{{"a": {{"hash": "{"0" * 64}", "read_only": true, "created": "today"}}}}'):
             self.tokens.path.write_text(text)
             status, answer, _ = self.bearer("hs_x", "GET", "/runs")
             self.assertEqual(status, 500)
@@ -144,6 +150,16 @@ class FollowTest(WebTest):
             events = self.follow(job.id)
         self.assertEqual("".join(data["output"] for kind, data in events if kind == "output"), "first, last")
 
+    def test_the_status_is_short(self):
+        self.make({"a.txt": ""})
+        job = self.runner.find(self.finish(self.start("find_duplicates", folder=str(self.dir)))["id"])
+        ended, job.ended = job.ended, None
+        threading.Timer(0.5, setattr, (job, "ended", ended)).start()
+        events = dict(self.follow(job.id))
+        self.assertEqual(events["status"]["status"], "running")
+        self.assertFalse({"options", "command"} & set(events["status"]))
+        self.assertEqual(events["end"]["options"], {"folder": str(self.dir)})
+
     def test_there_is_a_limit(self):
         run = self.finish(self.start("find_duplicates", folder=str(self.dir)))
         with mock.patch.object(self.server, "followers", threading.BoundedSemaphore(1)) as free:
@@ -214,6 +230,9 @@ class DescriptionTest(WebTest):
         collection = openapi.postman(SPEC)
         requests = [item["request"] for folder in collection["item"] for item in folder["item"]]
         self.assertEqual(len(requests), sum(map(len, SPEC["paths"].values())))
+        for folder in collection["item"]:  # or running a whole folder would ask for a run that was just removed
+            methods = [item["request"]["method"] for item in folder["item"]]
+            self.assertNotIn("DELETE", methods[:len(methods) - methods.count("DELETE")])
         known = {variable["key"] for variable in collection["variable"]}
         self.assertLessEqual(set(re.findall(r"{{(\w+)}}", json.dumps(collection))), known)
 

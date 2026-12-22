@@ -750,7 +750,7 @@
       }
      }
     ],
-    "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run.",
+    "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run. `status` leaves out `options` and `command`, which stay the same.",
     "responses": {
      "200": {
       "description": "The answer.",

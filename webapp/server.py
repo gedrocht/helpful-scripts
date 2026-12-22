@@ -688,7 +688,7 @@ class Handler(BaseHTTPRequestHandler):
             self.extra.append(("WWW-Authenticate", "Bearer"))
             raise Refused("Sign in first.", 401)
         # Listing a folder only looks at it. It isn't a GET, because addresses end up in logs and histories.
-        if self.read_only and self.command != "GET" and self.path != f"{API}/files":
+        if self.read_only and self.command != "GET" and self.path.partition("?")[0] != f"{API}/files":
             raise Refused("This access token can only read.", 403)
 
     def set_cookie(self, value, seconds):
@@ -714,6 +714,8 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         if self.headers.get_content_type() != "application/json":
             raise Refused("Send JSON, with the header Content-Type: application/json.", 415)
+        if not body and may_be_empty:  # many programs name the type even if they send nothing
+            return {}
         try:
             data = json.loads(body, parse_int=whole_number)
         except (ValueError, RecursionError):
@@ -834,7 +836,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if time.monotonic() - told >= 1:  # this also notices when nobody is listening any more
                     self.need_access()
-                    self.send_event("status", details)
+                    # Without what stays the same. With thousands of files, that would be a lot to send every second.
+                    self.send_event("status", {name: value for name, value in details.items()
+                                               if name not in ("options", "command")})
                     told = time.monotonic()
                 time.sleep(FOLLOW_SECONDS)
         except (Refused, DamagedTokens):
@@ -889,10 +893,10 @@ def read_scripts():
 def change_tokens(args, tokens):
     """Make, list or remove an access token, and say what happened."""
     try:
-        if args.new_token:
+        if args.new_token is not None:
             token = tokens.add(args.new_token, args.read_only)
             print(f"Token: {token}\nIt is shown only this once. Send it as the header: Authorization: Bearer {token}")
-        elif args.remove_token:
+        elif args.remove_token is not None:
             tokens.remove(args.remove_token)
             print(f"Removed {args.remove_token}. It no longer works.")
         else:
@@ -948,12 +952,12 @@ def main():
                                help="debug also shows every request (default: info)")
     logging_group.add_argument("--log-file", type=Path, metavar="PATH", help="also write it to a file, as JSON")
     args = parser.parse_args()
-    if args.read_only and not args.new_token:
+    if args.read_only and args.new_token is None:
         parser.error("--read-only only works with --new-token")
     sys.stdout.reconfigure(errors="backslashreplace")
     known = Tokens(args.password_file.with_name(TOKENS_FILE))
     try:
-        if args.new_token or args.list_tokens or args.remove_token:
+        if args.new_token is not None or args.list_tokens or args.remove_token is not None:
             change_tokens(args, known)
             return
         if args.set_password:

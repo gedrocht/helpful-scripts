@@ -555,6 +555,9 @@ class StartTest(ScriptTest):
         self.assertIn("only works with", self.run_server("--read-only", *where, ok=False))
         both = self.run_server("--new-token", "new", "--remove-token", "grafana", *where, ok=False)
         self.assertIn("not allowed with", both)
+        for option in ("--new-token", "--remove-token"):  # such as when a variable is empty
+            text = self.run_server(option, "", *where, "--folder", self.dir, ok=False)
+            self.assertRegex(text, "^Error: (use only|there is no token)")
         self.make({"web-tokens.json": '{"a": 1}'})
         self.assertIn("is damaged", self.run_server("--list-tokens", *where, ok=False))
         self.assertFalse((self.dir / "password.json").exists())

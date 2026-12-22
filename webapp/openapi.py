@@ -254,7 +254,8 @@ def describe_api(scripts):
         "/runs/{run}/events": {"get": operation(
             "follow_run", "runs", "Follow a run live", content({"type": "string"}, "text/event-stream"), 401, 404, 429,
             parameters=[run, start], description="Server-sent events. `output` has new output, `status` comes every "
-            "second, and `end` is the last one. The data of each is JSON with the names of a run.")},
+            "second, and `end` is the last one. The data of each is JSON with the names of a run. `status` leaves "
+            "out `options` and `command`, which stay the same.")},
         "/runs/{run}/apply": {"post": operation(
             "apply_run", "runs", "Make the changes of a preview", details, 401, 403, 404, 409, 429, status=201,
             parameters=[run], description="Runs the script again with the same options, and this time for real. There "
@@ -317,6 +318,8 @@ def postman(document):
     for path, methods in document["paths"].items():
         for method, details in methods.items():
             folders[details["tags"][0]]["item"].append(postman_request(path, method, details))
+    for folder in folders.values():  # what removes something comes last, so that a whole folder can be run in order
+        folder["item"].sort(key=lambda item: item["request"]["method"] == "DELETE")
     return {
         "info": {"name": document["info"]["title"], "description": document["info"]["description"],
                  "version": document["info"]["version"],
