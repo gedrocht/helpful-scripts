@@ -5,7 +5,7 @@ import unittest
 from tests.webapp.test_server import PASSWORD, SCRIPTS, WebTest
 
 try:
-    from playwright.sync_api import expect, sync_playwright
+    from playwright.sync_api import Error, expect, sync_playwright
 except ImportError:
     sync_playwright = None
 
@@ -18,7 +18,12 @@ class PageTest(WebTest):
         playwright = sync_playwright().start()
         cls.addClassCleanup(playwright.stop)
         # The Chrome that is installed already, so that nothing has to be downloaded.
-        cls.browser = playwright.chromium.launch(channel="chrome")
+        try:
+            cls.browser = playwright.chromium.launch(channel="chrome")
+        except Error as error:
+            if "is not found" not in str(error) or os.environ.get("CI"):  # GitHub sets CI, and must not skip these
+                raise
+            raise unittest.SkipTest("Chrome is not installed") from error
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):
