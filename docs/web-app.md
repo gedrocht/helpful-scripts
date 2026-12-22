@@ -80,7 +80,7 @@ The terminal shows who signed in, what they ran and how it ended:
 2026-01-31 14:02:41 INFO    run done  run=6b0f3c1d9e2a4875 script=find_duplicates exit_code=0 seconds=0.84
 ```
 
-With `--log-file`, the same goes to a file with one JSON object on each line, which programs such as `jq`, Loki or Elasticsearch can read. Only you can read that file. At 5 MB a new one is started, and the last 5 old ones are kept:
+With `--log-file`, the same goes to a file with one JSON object on each line, which programs such as `jq`, Loki or Elasticsearch can read. A new file can be read only by you. One that exists already keeps its permissions. At 5 MB a new one is started, and the last 5 old ones are kept:
 
 ```sh
 jq 'select(.message == "run failed")' web.log

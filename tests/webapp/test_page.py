@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import threading
 import unittest
 from unittest import mock
 
@@ -272,6 +273,56 @@ class RunTest(PageTest):
             self.status("Finished")
         self.assertEqual(len(lost), 1)
         self.assertEqual(self.page.locator("pre.output").text_content().count("a.txt"), 1)
+
+    def test_a_hidden_tab_leaves_the_connection_to_others(self):
+        # Browsers open only 6 to one address, and a seventh tab with a running script would never load.
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        go, asked = threading.Event(), []
+        self.addCleanup(go.set)
+        real = server.Handler.follow_run
+
+        def count(handler, data, run):
+            asked.append(run)
+            return real(handler, data, run)
+
+        def hide(hidden):
+            self.page.evaluate("""hidden => {
+                Object.defineProperty(document, "hidden", {value: hidden, configurable: true});
+                document.dispatchEvent(new Event("visibilitychange"));
+            }""", hidden)
+        with mock.patch.object(server.Handler, "follow_run", count), \
+                mock.patch.object(server.Job, "ended", property(
+                    lambda job: job.__dict__.get("ended") if go.is_set() else None,
+                    lambda job, value: job.__dict__.update(ended=value)), create=True):
+            self.preview(folder=str(self.dir), find="a", replace="b")
+            expect(self.page.locator("pre.output")).to_contain_text("Preview only")
+            free = self.server.followers._value
+            hide(True)
+            for _ in range(50):
+                if self.server.followers._value > free:
+                    break
+                self.page.wait_for_timeout(100)
+            self.assertEqual(self.server.followers._value, server.MOST_FOLLOWERS)
+            hide(False)
+            for _ in range(50):
+                if len(asked) == 2:
+                    break
+                self.page.wait_for_timeout(100)
+            go.set()
+            self.status("Finished")
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(self.page.locator("pre.output").text_content().count("Preview only"), 1)
+
+    def test_applying_can_be_tried_again(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        with mock.patch.object(server, "MOST_RUNNING", 0):
+            self.button("Apply these changes").click()
+            expect(self.page.get_by_text("running already")).to_be_visible()
+        self.button("Apply these changes").click()
+        expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
 
     def test_keeps_trying_when_the_web_app_is_away_for_a_while(self):
         self.make({"a.txt": "1"})
