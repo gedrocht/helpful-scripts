@@ -1116,12 +1116,13 @@ def main():
         if in_wsl():
             print("This is WSL, which other computers can't reach by default. Start it with Windows' own Python instead.")
     print(f"API:              http://localhost:{server.server_port}/api/docs")
-    print(f"Folders: {', '.join(map(str, folders.allowed))}", flush=True)
-    for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
-        # nohup ignores SIGHUP on purpose, so leave that alone.
-        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
-            signal.signal(getattr(signal, name), interrupt)
     try:
+        for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
+            # nohup ignores SIGHUP on purpose, so leave that alone.
+            if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
+                signal.signal(getattr(signal, name), interrupt)
+        # Last, because whoever waits for this line may stop the web app right after it.
+        print(f"Folders: {', '.join(map(str, folders.allowed))}", flush=True)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
