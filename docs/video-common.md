@@ -70,6 +70,9 @@ Ubuntu 20.04 has ffmpeg 4.2.7. These lines look unnecessary on a newer version, 
 | `-r` instead of the `fps` filter in `change_speed.py` | The last frame freezes until the old end time |
 | `remap` in the lens effects, instead of `v360` or `lenscorrection` | 4.2 doesn't have the first one, and the second one gives jagged edges |
 | `-strict experimental` for AV1 | It refuses to encode AV1 |
+| `afifo` before `acrossfade` in `join_audio.py` | A short blend loses the whole first file, or crashes, if a file isn't at 48000 Hz |
+| Silence before `vibrato` in `audio_effects.py`, cut off after it | A loud crack at the start, because it plays what was left in memory |
+| `format=yuv420p` before the vid.stab filters | A crash on every GIF |
 | One `-filter_complex` instead of `-vf` with `-af` | A false warning |
 
 The automatic checks run the tests on Ubuntu 20.04 for this reason. Passing on a newer ffmpeg isn't enough.

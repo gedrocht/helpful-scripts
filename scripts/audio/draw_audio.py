@@ -54,7 +54,8 @@ def for_picture(media):
     rate = int(media.audio[0].get("sample_rate", 48000))
     if seconds * rate * media.audio[0].get("channels", 2) <= MOST_SAMPLES:
         return ""
-    return f"aformat=channel_layouts=mono,aresample={min(rate, max(1000, int(MOST_SAMPLES / seconds)))},"
+    # In bigger pieces, because each of them takes about 1 kB more than its samples.
+    return f"aformat=channel_layouts=mono,aresample={min(rate, max(1000, int(MOST_SAMPLES / seconds)))},asetnsamples=n=8192:p=0,"
 
 
 def draw(path, args):
