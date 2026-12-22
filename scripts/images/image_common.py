@@ -130,6 +130,17 @@ def find_exif(data):
     return None
 
 
+def upright_filter(path):
+    """Return the ffmpeg filter that turns a photo the right way up, with a comma after it, or nothing."""
+    turns = {2: "hflip", 3: "hflip,vflip", 4: "vflip", 5: "transpose=0", 6: "transpose=1", 7: "transpose=3",
+             8: "transpose=2"}
+    try:
+        turn = turns.get(read_tags(find_exif(Path(path).read_bytes())).get(ORIENTATION))
+    except DamagedImage:
+        turn = None  # ffmpeg decides whether it can be shown
+    return f"{turn}," if turn else ""
+
+
 def read_tags(exif, offset=None):
     """Return {tag: value} from an Exif block. Text comes back as str and numbers as int, others as bytes.
 

@@ -8,22 +8,12 @@ from pathlib import Path
 # Photos say in hidden details which way up they are.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "images"))
 
-from image_common import ORIENTATION, DamagedImage, find_exif, read_tags
+from image_common import upright_filter
 from video_common import (Media, VideoError, add_output_arguments, audio_codec, check_length, choose_output, ffmpeg,
                           h264, note, number, plain_copy, report, require_type, run, safe_output)
 
 SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}
-TURNS = {2: "hflip", 3: "hflip,vflip", 4: "vflip", 5: "transpose=0", 6: "transpose=1", 7: "transpose=3", 8: "transpose=2"}
 FPS = 30
-
-
-def upright(path):
-    """Return the filter that turns a photo the right way up, with a comma after it, or nothing."""
-    try:
-        turn = TURNS.get(read_tags(find_exif(path.read_bytes())).get(ORIENTATION))
-    except DamagedImage:
-        turn = None  # ffmpeg decides whether it can be shown
-    return f"{turn}," if turn else ""
 
 
 def slide(path, target, args, folder, width, height):
@@ -33,7 +23,7 @@ def slide(path, target, args, folder, width, height):
         raise VideoError("this isn't a picture")
     frames = round(args.seconds * FPS)
     size = f"{width}:{height}"
-    graph = (f"[0:v]{upright(path)}format=yuv444p,split[back][front];"
+    graph = (f"[0:v]{upright_filter(path)}format=yuv444p,split[back][front];"
              f"[back]scale={size}:force_original_aspect_ratio=increase,crop={size},gblur=sigma={width / 50:.1f},"
              f"eq=brightness=-0.15[soft];[front]scale={size}:force_original_aspect_ratio=decrease[whole];"
              "[soft][whole]overlay=(W-w)/2:(H-h)/2,setsar=1,")
