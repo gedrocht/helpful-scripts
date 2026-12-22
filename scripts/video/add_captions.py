@@ -34,7 +34,7 @@ def read_captions(path):
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = data.decode("cp1252", "replace")  # older subtitles were often made on Windows
-    if not re.search(r"-->|^Dialogue:", text, re.M):
+    if "-->" not in text and not re.search("^Dialogue:", text, re.M):
         raise VideoError(f"there are no captions in {path}")
     return re.sub("\r\n?", "\n", text)
 
@@ -66,9 +66,13 @@ def caption(args):
         lines = "\n".join(line.strip() for line in args.text.replace("\\n", "\n").splitlines() if line.strip())
         if not lines:
             raise VideoError("the text is empty")
+        if "{" in lines:
+            raise VideoError("captions can't show { and }, because subtitles use them for hidden commands. Use ( and )")
         text, extension = f"1\n{srt_time(args.start)} --> {srt_time(end)}\n{lines}\n", ".srt"
     sources = [args.input, *([args.captions] if args.captions else [])]
-    kind = args.input.suffix.lower() if args.switchable and args.input.suffix.lower() in (*MP4_TYPES, ".mkv") else ".mp4"
+    kind = ".mp4"
+    if args.switchable:  # a Matroska file can hold the picture and the sound of any other type
+        kind = args.input.suffix.lower() if args.input.suffix.lower() in MP4_TYPES else ".mkv"
     target = choose_output(args.input, args.output, "-captions", kind)
     with tempfile.TemporaryDirectory() as folder:
         # A copy with a plain name and in UTF-8, which is all that ffmpeg understands without being told.

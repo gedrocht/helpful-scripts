@@ -17,8 +17,12 @@ DITHERS = {"pattern": "bayer:bayer_scale=4", "smooth": "sierra2_4a", "none": "no
 def make_gif(media, target, args, width, length, folder):
     """Write one GIF to target. folder holds the temporary files."""
     clip = ["-ss", args.start, "-t", length, "-i", media.source]
-    speed = f"setpts=(PTS-STARTPTS)/{args.speed:g}," if args.speed != 1 else ""
-    frames = f"{speed}fps={args.fps},scale=w='min({width},iw*sar)':h='max(1,ow*ih/(iw*sar))':flags=lanczos,setsar=1"
+    speed, cut = "", ""
+    if args.speed != 1:
+        speed = f"setpts=(PTS-STARTPTS)/{args.speed:g},"
+        # ffmpeg 4.2 would repeat the last picture until the time at which the clip ended before it was sped up.
+        cut = f"trim=duration={length / args.speed:.6f},"
+    frames = f"{speed}fps={args.fps},{cut}scale=w='min({width},iw*sar)':h='max(1,ow*ih/(iw*sar))':flags=lanczos,setsar=1"
     palette = Path(folder, "palette.png")
     # Two runs instead of one filter graph: one graph holds every frame in memory.
     ffmpeg(*clip, "-map", "0:V:0", "-vf", f"{frames},palettegen=stats_mode=diff:max_colors={args.colors}", palette)

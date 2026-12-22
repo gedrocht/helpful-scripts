@@ -8,13 +8,13 @@ python3 scripts/video/add_captions.py talk.mp4 --text "Berlin, 1989" --start 0:0
 python3 scripts/video/add_captions.py talk.mp4 --captions talk.srt --switchable --language eng
 ```
 
-The result is `talk-captions.mp4`.
+The result is `talk-captions.mp4`. With `--switchable`, it is an MKV file, unless the video is an MP4 or MOV file.
 
 | Option | What it does | Default |
 | --- | --- | --- |
 | `file` | One video | |
 | `--captions` | A subtitle file: `.srt`, `.vtt`, `.ass` or `.ssa` | |
-| `--text` | One text to show instead. `\n` starts a new line. | |
+| `--text` | One text to show instead. `\n` starts a new line. It can't have `{` or `}` in it. | |
 | `--start`, `--end` | With `--text`: when it appears and disappears | The whole video |
 | `--switchable` | Adds the captions as a track that the player can show or hide | Off, so they become part of the picture |
 | `--language` | With `--switchable`: three letters such as `eng`, `fre` or `ger`, which players show as a name | |

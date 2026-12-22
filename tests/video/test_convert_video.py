@@ -28,6 +28,12 @@ class ConvertVideoTest(VideoScriptTest):
                 self.assertIn("encoded again" if kind == "webm" else "copied without loss", text)
         self.assertEqual({name.split(".")[1] for name in self.names()}, set(TYPES))
 
+    def test_from_matroska_to_avi(self):
+        self.short()
+        self.run_script("convert_video.py", "a.mp4", "--to", "mkv")
+        self.assertIn("copied without loss", self.run_script("convert_video.py", "a.mkv", "--to", "avi"))
+        self.assertEqual(codecs(self.dir / "a.avi")[0], "h264")
+
     def test_the_type_follows_the_codec_and_the_output_name(self):
         self.short()
         self.run_script("convert_video.py", "a.mp4", "--codec", "prores")

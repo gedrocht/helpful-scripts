@@ -57,6 +57,8 @@ def picture_options(media, kind, wanted, quality):
     turned = media.rotation() and f".{kind}" not in MP4_TYPES
     if not wanted and current in TYPES[kind][0] and not turned:
         codec, options = current, ["-c:v", "copy"]
+        if codec == "h264" and kind == "avi":
+            options += ["-bsf:v", "h264_mp4toannexb"]  # the other types that hold H.264 do this by themselves
     else:
         codec = wanted or TYPES[kind][0][0]
         media.warn_if_hdr()
