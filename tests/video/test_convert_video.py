@@ -37,8 +37,12 @@ class ConvertVideoTest(VideoScriptTest):
     def test_gaps_in_the_sound_stay_where_they_are(self):
         # Neither of these results says when a sound is played, so ffmpeg would close the gap.
         for codec, names in (("aac", ["a.avi"]), ("pcm_s16le", ["a.avi", "a.mov"])):
-            ffmpeg("-f", "lavfi", "-i", "color=s=64x64:r=10:d=6", "-f", "lavfi", "-i", "sine=r=48000:d=6", "-af",
-                   "aselect='not(between(t,2,4))'", "-c:v", "mpeg4", "-c:a", codec, self.dir / "a.mkv")
+            # Two seconds of sound, put after each other as if each lasted four. The gap is only in the times.
+            ffmpeg("-f", "lavfi", "-i", "sine=r=48000:d=2", "-c:a", codec, self.dir / "tone.mka")
+            self.make({"list.txt": "file tone.mka\nduration 4\nfile tone.mka\n"})
+            ffmpeg("-f", "lavfi", "-i", "color=s=64x64:r=10:d=6", "-f", "concat", "-i", self.dir / "list.txt",
+                   "-c:v", "mpeg4", "-c:a", "copy", self.dir / "a.mkv")
+            self.assertEqual(len(silences(self.dir / "a.mkv")), 2)
             for name in names:
                 with self.subTest([codec, name]):
                     text = self.run_script("convert_video.py", "a.mkv", "-o", name, "--overwrite")

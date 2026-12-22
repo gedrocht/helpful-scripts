@@ -48,7 +48,7 @@ class TrimVideoTest(VideoScriptTest):
     def test_remove_keeps_sound_and_picture_together(self):
         # White from second 2.5, and before that no picture at all. The sound gets loud at 3.
         ffmpeg("-f", "lavfi", "-i", "color=white:s=64x64:r=10:d=6,drawbox=t=fill:c=black:enable='lt(t,3)'", "-i", self.clip,
-               "-filter_complex", "[0:v]trim=start=2.5[v]", "-map", "[v]", "-map", "1:a", "-vsync", "vfr", "-c:v", "libx264",
+               "-filter_complex", "[0:v]trim=start=2.5[v]", "-map", "[v]", "-map", "1:a", "-c:v", "libx264",
                self.dir / "a.mkv")
         self.run_script("trim_video.py", "a.mkv", "--remove", "1-2", "-o", "out.mp4")
         # Both change after 2 of the 5 seconds.
