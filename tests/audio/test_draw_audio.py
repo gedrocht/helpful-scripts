@@ -54,7 +54,7 @@ class DrawAudioTest(AudioScriptTest):
         media = draw_audio.Media(self.tone)
         self.assertEqual(draw_audio.for_picture(media), "")
         with mock.patch("draw_audio.MOST_SAMPLES", 3 * 8000):
-            self.assertRegex(draw_audio.for_picture(media), r"^aformat=channel_layouts=mono,aresample=(7\d|80)\d\d,$")
+            self.assertRegex(draw_audio.for_picture(media), r"^aformat=channel_layouts=mono,aresample=(7\d|80)\d\d,asetnsamples=n=8192:p=0,$")
             for style in ("waveform", "spectrogram"):
                 target = self.dir / f"{style}.png"
                 with mock.patch("sys.argv", ["draw_audio.py", style, str(self.tone), "-o", str(target)]), \

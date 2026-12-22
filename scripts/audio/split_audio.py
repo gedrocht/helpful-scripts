@@ -11,7 +11,7 @@ from pathlib import Path
 
 from audio_common import find_pauses, open_audio, pause_level
 from video_common import (WRITTEN, VideoError, add_file_arguments, check_length, clock, ffmpeg, note, number, report,
-                          run_each, timestamp)
+                          run_each, tell, timestamp)
 
 COPY = {".mp3", ".m4a", ".m4b", ".opus", ".ogg"}  # these are cut without losing quality
 ENCODE = {".flac": "flac", ".wav": None}  # lossless, so encoding again does no harm. None copies the samples.
@@ -108,6 +108,7 @@ def split(path, args):
             for name in names:
                 os.replace(Path(temporary, name), folder / name)
                 WRITTEN.append((folder / name).absolute())
+                tell((folder / name).absolute())
     finally:
         if not any(folder.iterdir()):
             folder.rmdir()

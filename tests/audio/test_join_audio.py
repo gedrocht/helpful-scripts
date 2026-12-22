@@ -22,6 +22,12 @@ class JoinAudioTest(AudioScriptTest):
         self.run_script("join_audio.py", self.tone, "short.mp3", self.tone, "--crossfade", 1, "-o", "a.mp3")
         self.assertAlmostEqual(probe(self.dir / "a.mp3")["seconds"], 6, delta=0.2)
 
+    def test_short_crossfade_keeps_everything(self):
+        # At 22050 and 8000 Hz, because ffmpeg 4.2 lost the first file if it had to change the rate.
+        ffmpeg("-f", "lavfi", "-i", "sine=440:r=8000:d=3", self.dir / "phone.wav")
+        self.run_script("join_audio.py", "phone.wav", "short.mp3", "phone.wav", "--crossfade", 0.05, "-o", "a.wav")
+        self.assertAlmostEqual(probe(self.dir / "a.wav")["seconds"], 7.9, delta=0.15)
+
     def test_together(self):
         self.run_script("join_audio.py", self.tone, "short.mp3", "quiet.flac", "--together", "-o", "a.wav")
         self.assertAlmostEqual(probe(self.dir / "a.wav")["seconds"], 3, delta=0.1)
@@ -34,6 +40,7 @@ class JoinAudioTest(AudioScriptTest):
         self.run_script("join_audio.py", "short.mp3", "quiet.flac")
         self.assertIn("short-joined.mp3", self.names())
         for args, message in ((["short.mp3"], "at least two"), (["short.mp3", "quiet.flac", "--crossfade", 3], "too long"),
+                              (["short.mp3", "quiet.flac", "--crossfade", 0.0001], "at least 0.01"),
                               (["short.mp3", self.clip], "this is a video"), (["short.mp3", "gone.mp3"], "gone.mp3: file not found"),
                               (["short.mp3", "quiet.flac", "--crossfade", 1, "--together"], "not allowed with")):
             with self.subTest(message):

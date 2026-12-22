@@ -36,6 +36,13 @@ def pitch(factor, tempo=1):
     return ",".join([*filters, f"atempo={left:.5f}"])
 
 
+def vibrato(speed, depth):
+    """Return the filters that make sound higher and lower, speed times a second."""
+    # In ffmpeg 4.2, this begins with a few milliseconds of whatever was in memory, sometimes as a loud crack.
+    # So it begins with silence, which is cut off again.
+    return f"adelay=50|50,vibrato=f={speed}:d={depth:.3f},atrim=start=0.05,asetpts=PTS-STARTPTS"
+
+
 def dry_and_wet(filters, amount):
     """Return a filter graph that mixes the plain sound with a changed copy of it."""
     # The filters that work on pieces of sound lose the last one, so there is some silence after the end.
@@ -72,7 +79,7 @@ def bathroom(strength):
 @effect()
 def underwater(strength):
     """Dull and bubbly, as under water"""
-    return f"lowpass=f={mix(1400, 350, strength):.0f},lowpass=f={mix(1800, 500, strength):.0f},vibrato=f=4:d={mix(0.05, 0.3, strength):.3f}"
+    return f"lowpass=f={mix(1400, 350, strength):.0f},lowpass=f={mix(1800, 500, strength):.0f},{vibrato(4, mix(0.05, 0.3, strength))}"
 
 
 @effect()
@@ -217,7 +224,7 @@ def tremble(strength):
 @effect()
 def wobble(strength):
     """Quickly higher and lower, like a worn tape"""
-    return f"vibrato=f=5:d={mix(0.08, 0.8, strength):.3f}"
+    return vibrato(5, mix(0.08, 0.8, strength))
 
 
 @effect()

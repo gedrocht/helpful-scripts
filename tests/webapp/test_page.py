@@ -394,7 +394,7 @@ class RunTest(PageTest):
         results = self.page.get_by_role("region", name="Results", exact=True)
         expect(results.get_by_role("heading")).to_have_text("2 results")
         expect(results.get_by_role("link", name="Save")).to_have_count(2)
-        expect(results).to_contain_text("This browser can't show this file.")
+        expect(results).to_contain_text("This browser can't show this file")
 
     def test_mistakes_are_explained(self):
         self.enter("tidy_folder")
@@ -420,6 +420,18 @@ class RunTest(PageTest):
         self.page.get_by_role("table").get_by_role("link", name="Find duplicates").click()
         expect(self.page.locator("#field-folder")).to_have_value(str(self.dir))
         expect(self.page.locator("pre.output")).to_contain_text("1 set(s) of duplicates found")
+
+    def test_several_names_with_spaces_in_one_field(self):
+        self.make({"a.csv": "First name,Age,City\nAda,36,London\n"})
+        self.sign_in()
+        self.enter()
+        run = self.finish(self.start("clean_table", inputs=[str(self.dir / "a.csv")], column=["City"], overwrite=True))
+        self.page.evaluate("place => { location.hash = place; }", f"#/runs/{run['id']}")
+        self.page.locator("#field-column").fill("First name , Age,")
+        self.button("Run").click()
+        expect(self.page.locator("details pre").first).to_contain_text("First name")  # so this is the new run
+        self.status("Finished")
+        self.assertIn("First name,Age\n", (self.dir / "a-clean.csv").read_text())
 
     @unittest.skipUnless(os.name == "posix", "these names are not allowed on Windows")
     def test_file_names_are_never_taken_for_html(self):

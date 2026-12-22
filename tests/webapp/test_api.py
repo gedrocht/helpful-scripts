@@ -239,17 +239,22 @@ class ResultsTest(WebTest):
         self.make({"a.mp4": "0123456789"})
         place = self.made("a.mp4") + "/0"
         for asked, status, text, said in (
-                ("bytes=0-", 200, "0123456789", None), ("bytes=2-4", 206, "234", "bytes 2-4/10"),
+                ("bytes=0-", 206, "0123456789", "bytes 0-9/10"), ("bytes=2-4", 206, "234", "bytes 2-4/10"),
                 ("bytes=7-", 206, "789", "bytes 7-9/10"), ("bytes=-3", 206, "789", "bytes 7-9/10"),
-                ("bytes=8-99", 206, "89", "bytes 8-9/10"), ("bytes=-99", 200, "0123456789", None),
+                ("bytes=8-99", 206, "89", "bytes 8-9/10"), ("bytes=-99", 206, "0123456789", "bytes 0-9/10"),
                 ("bytes=4-2", 200, "0123456789", None), ("bytes=1-2,4-5", 200, "0123456789", None),
                 ("bytes=-", 200, "0123456789", None), ("lines=1-2", 200, "0123456789", None)):
             with self.subTest(asked):
                 answer = self.ask("GET", place, Range=asked)
                 self.assertEqual((answer[0], answer[1], answer[2]["Content-Range"]), (status, text, said))
                 self.assertEqual(answer[2]["Content-Length"], str(len(text)))
+        version = self.ask("GET", place)[2]["ETag"]
+        for known, status in ((version, 206), ('"other"', 200), ("Tue, 22 Dec 2026 12:00:00 GMT", 200)):
+            with self.subTest(known):
+                self.assertEqual(self.ask("GET", place, **{"Range": "bytes=2-4", "If-Range": known})[0], status)
         long = "0123456789" * 60_000  # more than is read at once
         self.make({"a.mp4": long})
+        self.assertNotEqual(self.ask("GET", place)[2]["ETag"], version)
         self.assertEqual(self.ask("GET", place)[1], long)
         self.assertEqual(self.ask("GET", place, Range="bytes=5-599994")[1], long[5:599_995])
         self.make({"a.mp4": "0123456789"})

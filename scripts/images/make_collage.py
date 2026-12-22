@@ -7,8 +7,15 @@ from pathlib import Path
 from pillow_common import on_background, open_picture, save_picture
 from video_common import VideoError, add_output_arguments, number, run
 
-NO_ROOM = "there is no room left for the pictures; use fewer --columns, a smaller --gap or a bigger --width"
 COLORS = {"white": "white", "black": "black", "gray": "#808080"}
+NO_ROOM = "there is no room left for the pictures; use fewer --columns, a smaller --gap or a bigger --width"
+MOST_PIXELS = 400_000_000  # which takes more than 2 GB of memory
+
+
+def check_size(width, height):
+    """Raise VideoError if the result would get too big. Call it before the slow work."""
+    if height > 65000 or width * height > MOST_PIXELS:
+        raise VideoError("the result would be too big; use more --columns or a smaller --width")
 
 
 def grid(pictures, width, columns, gap):
@@ -17,10 +24,11 @@ def grid(pictures, width, columns, gap):
     side = (width - gap * (columns + 1)) // columns
     if side < 1:
         raise VideoError(NO_ROOM)
+    size = (gap + columns * (side + gap), gap + math.ceil(len(pictures) / columns) * (side + gap))
+    check_size(*size)
     placed = [(ImageOps.fit(picture, (side, side), Image.LANCZOS), gap + index % columns * (side + gap),
                gap + index // columns * (side + gap)) for index, picture in enumerate(pictures)]
-    rows = math.ceil(len(pictures) / columns)
-    return (gap + columns * (side + gap), gap + rows * (side + gap)), placed
+    return size, placed
 
 
 def rows(pictures, width, columns, gap):
@@ -36,6 +44,7 @@ def rows(pictures, width, columns, gap):
         if room < len(row):
             raise VideoError(NO_ROOM)
         height = max(1, round(room / sum(picture.width / picture.height for picture in row)))
+        check_size(width, y + height + gap)
         x = gap
         for index, picture in enumerate(row):
             wide = max(1, round(height * picture.width / picture.height))
@@ -60,8 +69,6 @@ def make(args):
     from PIL import Image
     columns = min(args.columns or math.ceil(math.sqrt(len(pictures))), len(pictures))
     size, placed = {"grid": grid, "rows": rows}[args.layout](pictures, args.width, columns, args.gap)
-    if size[1] > 65000:
-        raise VideoError("the result would be too tall; use more --columns or a smaller --width")
     result = Image.new("RGB", size, COLORS[args.background])
     for picture, x, y in placed:
         result.paste(picture, (x, y))

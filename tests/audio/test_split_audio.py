@@ -1,6 +1,8 @@
 import argparse
+import json
 import os
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.audio.recordings import AudioScriptTest, recording
@@ -108,6 +110,13 @@ class SplitAudioTest(AudioScriptTest):
                                "--overwrite", ok=False)
         self.assertIn("just made from another input", text)
         self.assertGreater(probe(self.dir / "out" / "speech-01.wav")["seconds"], 10)
+
+    def test_tells_the_web_app_about_every_part(self):
+        with mock.patch.dict(os.environ, HELPFUL_RESULTS=str(self.dir / "list")):
+            self.run_script("split_audio.py", self.tone, "--parts", 2, "-o", "out")
+        told = [json.loads(line) for line in (self.dir / "list").read_text().splitlines()]
+        self.assertEqual([Path(name).name for name in told], ["tone-01.wav", "tone-02.wav"])
+        self.assertTrue(all(Path(name).is_file() for name in told))
 
     def test_unusual_names(self):
         folder = "100%d - 5%" if os.name == "nt" else "a: 100%d - 5%"

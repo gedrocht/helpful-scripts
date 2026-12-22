@@ -55,6 +55,9 @@ class MakeCollageTest(ScriptTest):
         self.assertIn("no room left", text)
         text = self.run_script("make_collage.py", *self.files, "--layout", "rows", "--width", 100, "--gap", 500, ok=False)
         self.assertIn("no room left", text)
+        for layout in ("grid", "rows"):
+            text = self.run_script("make_collage.py", *["1.png"] * 5, "--layout", layout, "--columns", 1, "--width", 15000, ok=False)
+            self.assertIn("too big", text)
         self.assertIn("would replace", self.run_script("make_collage.py", "1.png", "2.jpg", "-o", "2.jpg", "--overwrite", ok=False))
 
 if __name__ == "__main__":
