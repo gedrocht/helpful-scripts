@@ -6,6 +6,8 @@ Helpful scripts is a collection of small programs for everyday computer chores: 
 
 Anyone who can open a terminal and type a command. You don't need to know how to program. The scripts were written for Ubuntu servers without a screen, where you can't open a video editor or a file manager. Most of them also work on Windows and Mac.
 
+If you would rather click than type, [the web app](web-app.md) runs the same scripts from a browser. One person has to start it with a command, and after that nobody needs a terminal.
+
 ## What using one is like
 
 1. You type the name of a script and what it should work on.
@@ -20,7 +22,7 @@ Scripts that make something new, such as a smaller video, skip the preview. They
 - **A file is only replaced if you add `--overwrite`.** Scripts that convert something then replace any file that already has the name of the result, but never one of the originals you gave them.
 - **Originals are kept.** A script that converts something saves a new file.
 - **Nothing is half finished.** A result gets its real name only when it is complete.
-- **Nothing leaves your computer.** The scripts don't use the internet, and they don't collect anything.
+- **Nothing is sent anywhere.** The scripts don't use the internet, and they don't collect anything. The web app is off until you start it, and [other computers can reach it](web-app.md#use-it-from-other-computers) only if you allow that.
 
 There is no undo, so read the preview before you add `--apply`.
 
