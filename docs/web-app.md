@@ -59,6 +59,9 @@ Run it as yourself and not as root, so that it can do no more than your own acco
 ## Good to know
 
 - Up to 4 scripts run at the same time. They keep running if you close the browser. "Recent runs" brings the output back.
+- The file chooser shows up to 5,000 names from a folder. The filter searches the others too.
+- You can also paste a path. Quotes around it, as "Copy as path" on Windows adds them, don't matter.
+- If you change the options after a preview, or while it is still running, preview again before you apply it.
 - The last 50 runs are remembered until the web app restarts.
 - The terminal shows who signed in and what they ran.
 
