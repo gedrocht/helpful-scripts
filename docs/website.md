@@ -32,4 +32,4 @@ Pictures go in `docs/pictures/`. Use only made-up files and names in a screensho
 
 ## How it gets online
 
-When a change reaches `main`, the workflow `.github/workflows/website.yml` builds the site and puts it on GitHub Pages. It takes a few minutes, because the tests run for the coverage report. If one fails, the old site stays. The address is <https://gedrocht.github.io/helpful-scripts/>.
+When a change reaches `main`, the workflow `.github/workflows/website.yml` builds the site and puts it on GitHub Pages. It takes a few minutes, because the tests run for the coverage report. If a test fails, the site is published all the same. If building it fails, the old site stays. The address is <https://gedrocht.github.io/helpful-scripts/>.
