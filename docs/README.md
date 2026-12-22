@@ -10,6 +10,7 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 - [The helpful command](command.md): one command that finds and runs every script
 - [Jobs](jobs.md): running several scripts in order, by hand or on a schedule
 - [The web app](web-app.md): running the scripts from a browser, also from other computers on the network
+- [The API](api.md): running the scripts from your own programs, with Swagger and Postman
 - [Problems and fixes](troubleshooting.md): what the error messages mean
 - [Words explained](glossary.md): short explanations of technical words
 

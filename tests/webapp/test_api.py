@@ -1,0 +1,228 @@
+"""Tests for what the API adds for programs: access tokens, live output, counters and its own description."""
+import http.client
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+import unittest
+from unittest import mock
+
+from tests.helpers import ROOT
+from tests.webapp.test_server import API, PASSWORD, SCRIPTS, WebTest, server
+
+import openapi  # test_server makes webapp/ importable
+
+try:
+    import jsonschema
+    from openapi_spec_validator import validate
+except ImportError:
+    validate = None
+
+SPEC = openapi.describe_api(SCRIPTS)
+
+
+class TokenTest(WebTest):
+    def bearer(self, token, method, path, data=None, **headers):
+        return self.ask(method, path, data, Authorization=f"Bearer {token}", **headers)
+
+    def test_a_token_replaces_the_password(self):
+        token = self.tokens.add("postman")
+        self.assertEqual(self.bearer(token, "GET", "/info")[1]["read_only"], False)
+        status, run, headers = self.bearer(token, "POST", "/scripts/find_duplicates/runs", {"folder": str(self.dir)})
+        self.assertEqual((status, headers["Location"]), (201, f"{API}/runs/{run['id']}"))
+        # Programs can leave out the body where nothing has to be said.
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
+        self.addCleanup(connection.close)
+        connection.request("POST", f"{API}/runs/{run['id']}/stop", headers={"Authorization": f"bearer {token}"})
+        self.assertEqual(connection.getresponse().status, 202)
+        self.assertIn('"token": "postman"', self.logged.getvalue())
+        self.assertNotIn(token, self.logged.getvalue())
+
+    def test_a_removed_token_stops_working_at_once(self):
+        token = self.tokens.add("old")
+        self.assertEqual(self.bearer(token, "GET", "/runs")[0], 200)
+        self.tokens.remove("old")
+        status, _, headers = self.bearer(token, "GET", "/runs")
+        self.assertEqual(status, 401)
+        self.assertIn("invalid_token", headers["WWW-Authenticate"])
+
+    def test_wrong_tokens(self):
+        self.tokens.add("one")
+        self.sign_in()  # a wrong token isn't saved by a session
+        for token in ("", "hs_", "é", "hs_" + "a" * 43, next(iter(self.tokens.read().values()))["hash"]):
+            self.assertEqual(self.bearer(token.encode("utf-8").decode("latin-1"), "GET", "/runs")[0], 401)
+        self.assertEqual(self.ask("GET", "/runs", Authorization="Basic abc")[0], 200)
+
+    def test_read_only(self):
+        self.make({"a.mp4": ""})
+        token = self.tokens.add("grafana", read_only=True)
+        for path in ("/info", "/runs", "/scripts", "/metrics"):
+            self.assertEqual(self.bearer(token, "GET", path)[0], 200)
+        self.assertEqual(self.bearer(token, "POST", "/files", {"path": str(self.dir)})[0], 200)
+        job = self.runner.start("find_duplicates", {"folder": str(self.dir)})
+        for method, path in (("POST", "/scripts/find_duplicates/runs"), ("POST", f"/runs/{job.id}/stop"),
+                             ("POST", f"/runs/{job.id}/apply"), ("DELETE", f"/runs/{job.id}"), ("DELETE", "/session")):
+            self.assertEqual(self.bearer(token, method, path, {} if method == "POST" else None)[0], 403, path)
+        self.assertEqual(list(self.runner.jobs), [job.id])
+
+    def test_other_sites_can_not_use_a_token(self):
+        token = self.tokens.add("one")
+        self.assertEqual(self.bearer(token, "POST", "/files", {}, Origin="http://evil.example")[0], 403)
+
+    def test_a_damaged_file_is_explained(self):
+        for text in ("{", "[]", '{"a": {"hash": 1, "read_only": true}}', '{"a": {"hash": "x"}}'):
+            self.tokens.path.write_text(text)
+            status, answer, _ = self.bearer("hs_x", "GET", "/runs")
+            self.assertEqual(status, 500)
+            self.assertIn("is damaged", answer["detail"])
+
+
+class ErrorTest(WebTest):
+    def test_refusals_have_the_usual_form(self):
+        self.sign_in()
+        for method, path, status in (("GET", "/missing", 404), ("GET", "/scripts/missing", 404), ("PUT", "/runs", 405),
+                                     ("PATCH", "/runs/1", 405)):
+            code, answer, headers = self.ask(method, path)
+            self.assertEqual((code, answer["status"], answer["request_id"]), (status, status, headers["X-Request-ID"]))
+            self.assertEqual(headers.get_content_type(), "application/problem+json")
+        self.assertEqual(headers["Allow"], "GET, DELETE")
+
+    def test_problems_with_the_disk_are_logged(self):
+        self.sign_in()
+        with mock.patch.object(server.Handler, "info", side_effect=OSError(28, "No space left on device")):
+            status, answer, _ = self.ask("GET", "/info")
+        self.assertEqual(status, 500)
+        self.assertIn("No space left", answer["detail"])
+        self.assertIn('"level": "error"', self.logged.getvalue())
+
+    def test_health_needs_no_password_and_gives_nothing_away(self):
+        self.assertEqual(self.ask("GET", "/health")[:2], (200, {"status": "ok"}))
+
+
+class FollowTest(WebTest):
+    def setUp(self):
+        super().setUp()
+        self.sign_in()
+
+    def follow(self, run, **headers):
+        """Return the events of a run as (kind, data) pairs."""
+        text = self.ask("GET", f"/runs/{run}/events", **headers)[1]
+        events = []
+        for block in text.strip().split("\n\n"):
+            lines = dict(line.split(": ", 1) for line in block.splitlines())
+            events.append((lines["event"], json.loads(lines["data"])))
+        return events
+
+    def test_everything_arrives_once(self):
+        self.make({f"file {number}.txt": "" for number in range(400)})
+        run = self.start("tidy_folder", folder=str(self.dir))
+        events = self.follow(run["id"])
+        whole = self.good(f"/runs/{run['id']}")
+        self.assertEqual("".join(data["output"] for kind, data in events if kind == "output"), whole["output"])
+        kind, end = events[-1]
+        self.assertEqual((kind, end["status"], end["can_apply"], end["length"]), ("end", "done", True, whole["length"]))
+        self.assertNotIn("output", end)
+        # Someone who lost the connection gets only the rest.
+        for headers, query in (({"Last_Event_ID": str(whole["length"] - 5)}, ""), ({}, f"?from={whole['length'] - 5}")):
+            text = self.ask("GET", f"/runs/{run['id']}/events{query}", **headers)[1]
+            self.assertEqual(json.loads(re.search("^data: (.+)$", text, re.M)[1])["output"], whole["output"][-5:])
+
+    def test_there_is_a_limit(self):
+        run = self.finish(self.start("find_duplicates", folder=str(self.dir)))
+        with mock.patch.object(self.server, "followers", threading.BoundedSemaphore(1)) as free:
+            free.acquire()
+            self.assertEqual(self.ask("GET", f"/runs/{run['id']}/events")[0], 429)
+            free.release()
+            for _ in range(3):  # each gives its place back
+                self.assertEqual(self.follow(run["id"])[-1][0], "end")
+
+    def test_signing_out_ends_it(self):
+        self.make({"a" * 40 + "!": ""})
+        run = self.start("bulk_rename", folder=str(self.dir), find="(a+)+$", replace="b", regex=True)
+        answers = []
+        reader = threading.Thread(target=lambda: answers.append(self.follow(run["id"])))
+        reader.start()
+        time.sleep(0.5)
+        self.server.doorkeeper.sessions.clear()
+        reader.join(10)
+        self.assertEqual({kind for kind, _ in answers[0]}, {"status"})
+
+
+class MetricsTest(WebTest):
+    def test_counting(self):
+        self.ask("POST", "/session", {"password": "wrong"})
+        self.sign_in()
+        self.finish(self.start("find_duplicates", folder=str(self.dir)))
+        self.finish(self.start("find_duplicates", folder=str(self.dir), min_size="x"))
+        status, text, headers = self.ask("GET", "/metrics")
+        self.assertEqual((status, headers["Content-Type"]), (200, "text/plain; version=0.0.4; charset=utf-8"))
+        for line in ('helpful_runs_total{script="find_duplicates",result="done"} 1',
+                     'helpful_runs_total{script="find_duplicates",result="failed"} 1', "helpful_runs_running 0",
+                     "helpful_wrong_passwords_total 1", 'helpful_http_requests_total{method="POST",status="403"} 1'):
+            self.assertIn(f"\n{line}\n", text)
+        for line in text.splitlines():
+            self.assertRegex(line, r'^(# (HELP|TYPE) helpful_\w+ .+|helpful_\w+(\{\w+="\w+"(,\w+="\w+")*\})? [\d.e+-]+)$')
+
+
+class DescriptionTest(WebTest):
+    def test_describes_exactly_what_there_is(self):
+        described = set()
+        for path, methods in SPEC["paths"].items():
+            for method, details in methods.items():
+                script = re.fullmatch(r"/scripts/(\w+)/runs", path)
+                described.add((method.upper(), "/scripts/{script}/runs" if script else path,
+                               "start_run" if script else details["operationId"]))
+        actual = {(method, re.sub(r"\(\?P<(\w+)>\\w\+\)", r"{\1}", pattern.pattern)[len(API):].replace("\\", ""), name)
+                  for method, pattern, name in server.ROUTES}
+        self.assertEqual(described, actual)
+        for method, path, name in actual:
+            if name != "start_run":
+                details = SPEC["paths"][path][method.lower()]
+                self.assertEqual(details.get("security") == [], name in server.WITHOUT_SIGNING_IN, name)
+
+    def test_every_option_is_described(self):
+        for item in SCRIPTS:
+            body = SPEC["paths"][f"/scripts/{item['id']}/runs"]["post"]["requestBody"]["content"]["application/json"]
+            names = {option["name"] for option in item["options"]} - {"apply"}
+            self.assertEqual(set(body["schema"]["properties"]), names)
+            self.assertLessEqual(set(body["schema"].get("required", [])), set(body["example"]))
+            self.assertLessEqual(set(body["example"]), names)
+
+    def test_the_saved_files_are_up_to_date(self):
+        result = subprocess.run([sys.executable, str(ROOT / "webapp" / "openapi.py"), "--check"], stdout=subprocess.PIPE)
+        self.assertEqual(result.returncode, 0, result.stdout.decode())
+
+    def test_the_postman_collection_has_every_request(self):
+        collection = openapi.postman(SPEC)
+        requests = [item["request"] for folder in collection["item"] for item in folder["item"]]
+        self.assertEqual(len(requests), sum(map(len, SPEC["paths"].values())))
+        known = {variable["key"] for variable in collection["variable"]}
+        self.assertLessEqual(set(re.findall(r"{{(\w+)}}", json.dumps(collection))), known)
+
+    @unittest.skipUnless(validate, "openapi-spec-validator is not installed")
+    def test_the_description_is_valid_and_true(self):
+        validate(SPEC)
+        self.sign_in()
+        self.make({"a.txt": "a"})
+        run = self.finish(self.start("tidy_folder", folder=str(self.dir)))
+        for method, path, real, data in (
+                ("get", "/info", None, None), ("get", "/scripts", None, None), ("get", "/runs", None, None),
+                ("get", "/scripts/{script}", "/scripts/find_space", None), ("get", "/health", None, None),
+                ("get", "/runs/{run}", f"/runs/{run['id']}", None), ("get", "/runs/{run}", "/runs/missing", None),
+                ("post", "/files", None, {"path": str(self.dir)}), ("post", "/files", None, {}),
+                ("post", "/session", None, {"password": PASSWORD}), ("post", "/session", None, {"password": "wrong"}),
+                ("post", "/runs/{run}/apply", f"/runs/{run['id']}/apply", {}),
+                ("post", "/runs/{run}/stop", f"/runs/{run['id']}/stop", {})):
+            with self.subTest(path, method=method):
+                status, answer, headers = self.ask(method.upper(), real or path, data)
+                schema = SPEC["paths"][path][method]["responses"][str(status)]["content"][headers.get_content_type()]
+                jsonschema.validate(answer, {**schema["schema"], "components": SPEC["components"]})
+
+
+del WebTest  # or its tests would run here too
+
+
+if __name__ == "__main__":
+    unittest.main()

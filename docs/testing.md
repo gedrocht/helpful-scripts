@@ -19,6 +19,7 @@ Tests mirror the scripts: `scripts/files/tidy_folder.py` is tested by `tests/fil
 | `tests/video/test_shared_behavior.py` | What several video scripts promise, such as never replacing the original |
 | `tests/toolkit/` | The `helpful` command and jobs, with a home folder of their own so that yours isn't touched |
 | `tests/webapp/test_server.py` | The web app: signing in, the folders it may use, and running and stopping scripts |
+| `tests/webapp/test_api.py` | Access tokens, live output, counters, and that the description of the API is true |
 | `tests/webapp/test_page.py` | The web app's page in a real browser: every form, the file chooser, previews and phone size |
 | `tests/helpers.py`, `tests/video/media.py` | Code that tests share, such as `run_script` and the sample clips |
 

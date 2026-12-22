@@ -17,6 +17,11 @@ On Windows, use `python` instead of `python3`. [`helpful web`](command.md) does 
 | `--port PORT` | Another port than 8765 |
 | `--set-password` | Asks for a new password, saves it and stops. Leave it empty for a random one. Restart the web app afterwards. |
 | `--password-file PATH` | Another place for the password file. Only a hash of the password is in it. |
+| `--log-format` | How the log looks: `pretty` with colors, `plain`, `json`, or `auto`, which is pretty on a terminal and plain elsewhere |
+| `--log-level` | `debug` also shows every request. `warning` leaves out what went well. |
+| `--log-file PATH` | Also writes the log to a file, as JSON |
+
+The options for access tokens are explained in [The API](api.md#get-an-access-token).
 
 Ctrl+C stops the web app and the scripts that it is running.
 
@@ -44,7 +49,7 @@ Inside WSL, other computers can't reach it by default. Start it with Windows' ow
 
 ## What it can and can't touch
 
-- Everybody needs the password, also on the computer itself. After 5 wrong ones, an address has to wait a minute. A sign-in lasts 12 hours, or until the web app restarts.
+- Everybody needs the password, or [an access token](api.md#get-an-access-token), also on the computer itself. Only the page itself, and whether the web app is running, can be seen without. After 5 wrong ones, an address has to wait a minute. A sign-in lasts 12 hours, or until the web app restarts.
 - The scripts can use only the folders given with `--folder`. Links that lead out of them, hidden files and folders, and the folder of the scripts themselves are refused. The whole system disk isn't accepted as a folder.
 - That is about what you choose. A script that goes through a whole folder treats it as it does on the command line. `backup_folder` also saves the hidden files in it, and copies of files that links in it lead to, even from outside. So don't add a folder in which people you don't trust can make links.
 - On Windows, files that are marked as hidden aren't shown, but only names that start with a dot are refused.
@@ -63,7 +68,25 @@ Run it as yourself and not as root, so that it can do no more than your own acco
 - You can also paste a path. Quotes around it, as "Copy as path" on Windows adds them, don't matter.
 - If you change the options after a preview, or while it is still running, preview again before you apply it.
 - The last 50 runs are remembered until the web app restarts.
-- The terminal shows who signed in and what they ran.
+- "The same with the API" shows how a program of your own can do what you just did. See [The API](api.md).
+
+## The log
+
+The terminal shows who signed in, what they ran and how it ended:
+
+```
+2026-01-31 14:02:11 INFO    signed in  address=192.168.1.30 request=9f1c02ab77e4
+2026-01-31 14:02:40 INFO    run started  address=192.168.1.30 request=51d0c3b8a912 run=6b0f3c1d9e2a4875 script=find_duplicates command="python3 scripts/files/find_duplicates.py -- /home/you/Pictures"
+2026-01-31 14:02:41 INFO    run done  run=6b0f3c1d9e2a4875 script=find_duplicates exit_code=0 seconds=0.84
+```
+
+With `--log-file`, the same goes to a file with one JSON object on each line, which programs such as `jq`, Loki or Elasticsearch can read. Only you can read that file. At 5 MB a new one is started, and the last 5 old ones are kept:
+
+```sh
+jq 'select(.message == "run failed")' web.log
+```
+
+The log never has passwords or tokens in it, but it does have the names of your files.
 
 ## Start it together with an Ubuntu server
 
@@ -95,8 +118,12 @@ sudo systemctl enable --now helpful-scripts
 | File | What it does |
 | --- | --- |
 | `webapp/describe.py` | Asks every script for its options, so new scripts and options appear by themselves |
-| `webapp/server.py` | Checks the password and the paths, and runs the scripts |
+| `webapp/server.py` | The API: checks the password and the paths, and runs the scripts |
+| `webapp/openapi.py` | Describes the API for Swagger and Postman |
+| `webapp/tokens.py` | Access tokens for programs |
+| `webapp/metrics.py` | Counts runs and requests |
+| `toolkit/logs.py` | Writes the log |
 | `webapp/run_on_windows.py` | Lets a script clean up when it is stopped on Windows |
-| `webapp/static/` | The page |
+| `webapp/static/` | The page, which gets everything through [the API](api.md) |
 
 A new kind of option that takes a file or folder has to be added to `kind_of` in `describe.py`. Otherwise its path wouldn't be checked. A test fails until that is done.

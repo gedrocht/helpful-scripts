@@ -1,0 +1,8 @@
+# Linux line endings everywhere. With Windows ones, the scripts don't start on Ubuntu.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.woff2 binary
+# A copy of Swagger UI, and files that webapp/openapi.py writes. Differences in them tell a reader nothing.
+webapp/static/swagger/** linguist-vendored -diff
+docs/api/*.json linguist-generated

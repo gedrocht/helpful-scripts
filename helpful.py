@@ -9,7 +9,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "files")]
 
 from files_common import run, say
 
-from toolkit import catalog, jobs, setup
+from toolkit import VERSION, catalog, jobs, setup
 
 EXAMPLES = """examples:
   helpful find duplicate                   look for a script by what it does
@@ -80,6 +80,7 @@ def make_parser():
     parser = argparse.ArgumentParser(prog="helpful", description=__doc__, epilog=EXAMPLES,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.set_defaults(action=list_scripts, category=None)
+    parser.add_argument("--version", action="version", version=f"helpful scripts {VERSION}")
     commands = parser.add_subparsers(metavar="COMMAND")
 
     one = commands.add_parser("list", help="show every script", description="Show every script.")

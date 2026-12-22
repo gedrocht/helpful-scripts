@@ -18,6 +18,7 @@ Then open `_site/index.html` in a browser. It works without a web server or an i
 | Start page | [What this is](overview.md), and the tables of scripts in `docs/README.md` |
 | Manual and technical pages | The file in `docs/` with the same name |
 | Code reference | The docstrings in `scripts/`, `toolkit/` and `webapp/` |
+| API reference | `docs/api/openapi.json`, shown with the Swagger UI from `webapp/static/swagger/` |
 | Search | The headings and text of all pages |
 
 The look is in `website/style.css`, and the search and the copy buttons are in `website/page.js`. The fonts are part of the repository, so the site loads nothing from elsewhere.

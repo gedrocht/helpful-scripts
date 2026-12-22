@@ -1,0 +1,3 @@
+# Swagger UI is a copy of someone else's released code, which they scan themselves.
+paths-ignore:
+  - webapp/static/swagger

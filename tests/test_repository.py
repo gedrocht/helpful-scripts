@@ -37,7 +37,7 @@ class RepositoryTest(unittest.TestCase):
                 self.assertIn(f"`{path.name}`", readme)
 
     def test_every_script_parses_as_python_3_8(self):
-        for path in [*EVERY_FILE, *(ROOT / "toolkit").glob("*.py"), ROOT / "helpful.py"]:
+        for path in [*EVERY_FILE, *(ROOT / "toolkit").glob("*.py"), *(ROOT / "webapp").glob("*.py"), ROOT / "helpful.py"]:
             with self.subTest(path.name):
                 ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
 

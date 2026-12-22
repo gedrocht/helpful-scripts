@@ -1,0 +1,1742 @@
+{
+ "info": {
+  "name": "Helpful scripts",
+  "description": "Runs the [helpful scripts](https://github.com/gedrocht/helpful-scripts) from any program.\nThe web page uses this API too, so it can do everything that the page can.\n\n**Signing in.** Programs send an access token: `Authorization: Bearer hs_...`. Make one with\n`python3 webapp/server.py --new-token NAME`. In a browser that is signed in to the web app, everything works without one.\n\n**Running a script.** `POST /api/v1/scripts/NAME/runs` starts it and answers at once. Follow the run with\n`GET /api/v1/runs/ID/events`, or ask for `GET /api/v1/runs/ID` until its `status` isn't `running`.\n\n**Changing files.** A script that moves, renames or deletes files only shows a preview. If the finished run says\n`can_apply`, then `POST /api/v1/runs/ID/apply` makes the changes.\n\n**Paths** are those of the computer that runs the web app, and only the folders that it was started with can be used.",
+  "version": "1.0.0",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ },
+ "variable": [
+  {
+   "key": "address",
+   "value": "http://localhost:8765"
+  },
+  {
+   "key": "token",
+   "value": ""
+  },
+  {
+   "key": "password",
+   "value": ""
+  },
+  {
+   "key": "run",
+   "value": ""
+  },
+  {
+   "key": "script",
+   "value": "video_to_gif"
+  }
+ ],
+ "event": [
+  {
+   "listen": "test",
+   "script": {
+    "type": "text/javascript",
+    "exec": [
+     "pm.test(\"The request is allowed\", () => pm.expect(pm.response.code).to.be.below(400));"
+    ]
+   }
+  }
+ ],
+ "item": [
+  {
+   "name": "Audio scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Reduce background noise, rumble and hum in recordings",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Reduce background noise, rumble and hum in recordings. Works on audio files and videos.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/clean_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "clean_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Split long recordings and audiobooks into parts",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Split long recordings and audiobooks into parts. Cuts fall in pauses, not in the middle of a word.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/split_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "split_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ],\n  \"every\": \"10:00\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Shorten long pauses in audio recordings, such as lectures, interviews and voice memos",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Shorten long pauses in audio recordings, such as lectures, interviews and voice memos.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/trim_silence/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "trim_silence",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Data scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Tidy up tables: remove duplicate and empty rows and stray spaces, sort them, or keep only some columns",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Tidy up tables: remove duplicate and empty rows and stray spaces, sort them, or keep only some columns.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/clean_table/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "clean_table",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Documents/contacts.csv\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Convert tables between CSV, TSV and JSON, or into a Markdown table",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Convert tables between CSV, TSV and JSON, or into a Markdown table.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/convert_table/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "convert_table",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Documents/contacts.csv\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Show what is in a table: its columns, how full they are, and their lowest, highest and most common values",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Show what is in a table: its columns, how full they are, and their lowest, highest and most common values.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/summarize_table/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "summarize_table",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Documents/contacts.csv\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Files scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Save a folder as a dated zip file",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Save a folder as a dated zip file. Older backups are kept.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/backup_folder/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "backup_folder",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"source\": \"/home/you/Downloads\",\n  \"destination\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Rename many files with find and replace",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Rename many files with find and replace. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/bulk_rename/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "bulk_rename",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\",\n  \"find\": \"text\",\n  \"replace\": \"text\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Compare two folders, such as a copy with its original, and list what is missing or different",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Compare two folders, such as a copy with its original, and list what is missing or different. Changes nothing.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/compare_folders/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "compare_folders",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"first\": \"/home/you/Downloads\",\n  \"second\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "List files with identical contents",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "List files with identical contents. Never deletes anything.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/find_duplicates/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "find_duplicates",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Delete old backups made by backup_folder.py, keeping some of each age",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Delete old backups made by backup_folder.py, keeping some of each age. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/prune_backups/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "prune_backups",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Sort loose files into subfolders by type",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Sort loose files into subfolders by type. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/tidy_folder/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "tidy_folder",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Notice files that get damaged or disappear over the years, by comparing them with a list from the last check",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Notice files that get damaged or disappear over the years, by comparing them with a list from the last check.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/verify_files/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "verify_files",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Images scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Remove hidden details from photos, such as where they were taken",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Remove hidden details from photos, such as where they were taken. The picture itself stays exactly the same.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/remove_photo_info/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "remove_photo_info",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Make pictures smaller for the web or email, and convert between JPEG, PNG and WebP",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Make pictures smaller for the web or email, and convert between JPEG, PNG and WebP.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/shrink_images/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "shrink_images",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Sort photos into folders by the date they were taken",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Sort photos into folders by the date they were taken. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/sort_photos/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "sort_photos",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"source\": \"/home/you/Pictures\",\n  \"destination\": \"/home/you/Pictures\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "System scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Check a Linux server for common problems: full disks, low memory, high load, failed services, needed restarts",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Check a Linux server for common problems: full disks, low memory, high load, failed services, needed restarts.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/check_server/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "check_server",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Show what fills a disk: the biggest folders and files, and deleted files that still take up space",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Show what fills a disk: the biggest folders and files, and deleted files that still take up space. Use sudo to include what other users have.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/find_space/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "find_space",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"folder\": \"/home/you/Downloads\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Video scripts",
+   "description": "Start one of these",
+   "item": [
+    {
+     "name": "Speed up or slow down videos",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Speed up or slow down videos. Voices keep their normal pitch.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/change_speed/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "change_speed",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"speed\": 2,\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Find damaged or cut-off videos by playing them through without showing them",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Find damaged or cut-off videos by playing them through without showing them. Changes nothing.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/check_videos/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "check_videos",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"paths\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Make videos smaller, by quality or to fit a size in MB",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Make videos smaller, by quality or to fit a size in MB.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/compress_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "compress_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Save the sound of videos as audio files",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Save the sound of videos as audio files.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/extract_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "extract_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Join videos end to end, even if their sizes and formats differ",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Join videos end to end, even if their sizes and formats differ. The first video sets the size and frame rate.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/join_videos/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "join_videos",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Even out loud and quiet sound in videos",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Even out loud and quiet sound in videos. The picture is copied untouched.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/level_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "level_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Make one picture with frames from across a video, to see what is in it",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Make one picture with frames from across a video, to see what is in it. Prints the time of every frame, for trim_video.py.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/preview_sheet/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "preview_sheet",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Cut a part out of a video",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Cut a part out of a video.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/trim_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "trim_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"input\": \"/home/you/Videos/talk.mp4\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Turn a video, or part of one, into a GIF",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Turn a video, or part of one, into a GIF.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/video_to_gif/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "video_to_gif",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Runs",
+   "description": "Follow, apply and stop what was started",
+   "item": [
+    {
+     "name": "List the last runs",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Show a run and its output",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Remove a finished run from the list",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "description": "The files that it made stay.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Follow a run live",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}/events",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}",
+        "events"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Make the changes of a preview",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "description": "Runs the script again with the same options, and this time for real. There is no undo.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}/apply",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}",
+        "apply"
+       ]
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Stop a run",
+     "request": {
+      "method": "POST",
+      "header": [],
+      "description": "Asks the script to stop and clean up. After a while it is ended by force.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}/stop",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}",
+        "stop"
+       ]
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "Scripts",
+   "description": "What there is to run",
+   "item": [
+    {
+     "name": "List every script with its options",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Describe one script",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/{{script}}",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "{{script}}"
+       ]
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "Files",
+   "description": "Find the files to use",
+   "item": [
+    {
+     "name": "List a folder",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Leave out the path to see which folders can be used. This changes nothing. It is a POST so that the names of your folders don't end up in addresses, which are often logged.",
+      "url": {
+       "raw": "{{address}}/api/v1/files",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "files"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"path\": \"/home/you/Videos\",\n  \"filter\": \".mp4\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "Session",
+   "description": "Signing in with a browser",
+   "item": [
+    {
+     "name": "Sign in with the password",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "For browsers: the answer sets a cookie. Programs should use an access token instead.",
+      "url": {
+       "raw": "{{address}}/api/v1/session",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "session"
+       ]
+      },
+      "auth": {
+       "type": "noauth"
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"password\": \"{{password}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Sign out",
+     "request": {
+      "method": "DELETE",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/session",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "session"
+       ]
+      }
+     },
+     "response": []
+    }
+   ]
+  },
+  {
+   "name": "Server",
+   "description": "The web app itself",
+   "item": [
+    {
+     "name": "Is it working?",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "Needs no password, so that a program can watch the web app.",
+      "url": {
+       "raw": "{{address}}/api/v1/health",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "health"
+       ]
+      },
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "About this web app",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/info",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "info"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Counters for Prometheus",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "How many runs and requests there were, and how long they took. A read-only access token is enough.",
+      "url": {
+       "raw": "{{address}}/api/v1/metrics",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "metrics"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "This description",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "",
+      "url": {
+       "raw": "{{address}}/api/v1/openapi.json",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "openapi.json"
+       ]
+      }
+     },
+     "response": []
+    }
+   ]
+  }
+ ]
+}
