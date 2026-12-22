@@ -53,6 +53,8 @@ class MakeCollageTest(ScriptTest):
         self.assertIn("a.png: can't read", self.run_script("make_collage.py", "1.png", "a.png", ok=False))
         text = self.run_script("make_collage.py", *self.files, "--width", 100, "--gap", 90, ok=False)
         self.assertIn("no room left", text)
+        text = self.run_script("make_collage.py", *self.files, "--layout", "rows", "--width", 100, "--gap", 500, ok=False)
+        self.assertIn("no room left", text)
         self.assertIn("would replace", self.run_script("make_collage.py", "1.png", "2.jpg", "-o", "2.jpg", "--overwrite", ok=False))
 
 if __name__ == "__main__":

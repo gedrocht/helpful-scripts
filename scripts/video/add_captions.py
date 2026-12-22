@@ -20,6 +20,17 @@ def srt_time(seconds):
             f"{thousandths % 1000:03}")
 
 
+def one_caption(lines, start, end):
+    """Return an .srt file that shows the same text from start to end."""
+    # In parts of half an hour, because ffmpeg can't write a longer one to an MP4 file.
+    parts = []
+    while start < end:
+        stop = min(end, start + 1800)
+        parts.append(f"{len(parts) + 1}\n{srt_time(start)} --> {srt_time(stop)}\n{lines}\n")
+        start = stop
+    return "\n".join(parts)
+
+
 def read_captions(path):
     """Return the text of a subtitle file. Raise VideoError if it isn't one."""
     if path.suffix.lower() not in (".srt", ".vtt", ".ass", ".ssa"):
@@ -68,7 +79,7 @@ def caption(args):
             raise VideoError("the text is empty")
         if "{" in lines:
             raise VideoError("captions can't show { and }, because subtitles use them for hidden commands. Use ( and )")
-        text, extension = f"1\n{srt_time(args.start)} --> {srt_time(end)}\n{lines}\n", ".srt"
+        text, extension = one_caption(lines, args.start, end), ".srt"
     sources = [args.input, *([args.captions] if args.captions else [])]
     kind = ".mp4"
     if args.switchable:  # a Matroska file can hold the picture and the sound of any other type

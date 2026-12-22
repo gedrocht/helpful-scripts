@@ -25,6 +25,7 @@ STYLES = {
 }
 PICTURES = ("waveform", "spectrogram")
 FPS = 30
+MOST_SAMPLES = 2e8  # ffmpeg holds all of them in memory for a picture, and fails above about 5e8
 
 
 def drawing(style, width, height):
@@ -47,6 +48,15 @@ def drawing(style, width, height):
             f":rc=255:gc=255:bc=255:rf=20:gf=20:bf=20,format=gray,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2")
 
 
+def for_picture(media):
+    """Return the filters that make a very long recording small enough for a picture of it, or nothing."""
+    seconds = media.length(media.audio[:1]) or 0
+    rate = int(media.audio[0].get("sample_rate", 48000))
+    if seconds * rate * media.audio[0].get("channels", 2) <= MOST_SAMPLES:
+        return ""
+    return f"aformat=channel_layouts=mono,aresample={min(rate, max(1000, int(MOST_SAMPLES / seconds)))},"
+
+
 def draw(path, args):
     """Save a picture or a video of the sound of one file."""
     media = Media(path)
@@ -64,20 +74,23 @@ def draw(path, args):
             copy = plain_copy(args.background, folder)
             if not Media(copy).video:
                 raise VideoError(f"{args.background} isn't a picture")
-            inputs = ["-loop", 1, "-framerate", FPS, "-i", copy] if not still else ["-i", copy]
-            back = (f"[1:v]{upright(copy)}scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height},setsar=1[back]")
+            # Made into a PNG of the right size first, because ffmpeg can't repeat every type, such as GIF.
+            fitted = Path(folder, "back.png")
+            ffmpeg("-i", copy, "-vf", f"{upright(copy)}scale={width}:{height}:force_original_aspect_ratio=increase,"
+                   f"crop={width}:{height},setsar=1", "-frames:v", 1, "-pix_fmt", "rgb24", fitted)
+            inputs = [*([] if still else ["-loop", 1, "-framerate", FPS]), "-i", fitted]
+            back = "[1:v]null[back]"
         else:
             shade = COLORS["white" if args.color == "black" else "black"]
             inputs, back = [], f"color={shade}:s={width}x{height}:r={FPS}[back]"
         if args.style == "spectrogram":
-            graph = f"[0:a:0]showspectrumpic=s={width}x{height}:legend=0:scale=log,"
+            graph = f"[0:a:0]{for_picture(media)}showspectrumpic=s={width}x{height}:legend=0:scale=log,"
         else:
             # The drawing decides where the color shows, so any color works on any background. The color is painted over a
             # copy of the drawing and not made by the color filter, because that never ends, and alphamerge waits for it.
             # Black is 16 in most video, and has to become 0 here.
             red, green, blue = (int(COLORS[args.color][place:place + 2], 16) for place in (2, 4, 6))
-            graph = (f"{back};[0:a:0]{'anull[a]' if still else 'asplit[a][sound]'};{drawing(args.style, width, height)},"
+            graph = (f"{back};[0:a:0]{f'{for_picture(media)}anull[a]' if still else 'asplit[a][sound]'};{drawing(args.style, width, height)},"
                      f"format=gray,lutyuv=y='clip((val-18)*1.15,0,255)',setsar=1,split[mask][copy];"
                      f"[copy]format=rgba,lutrgb=r={red}:g={green}:b={blue}[paint];"
                      "[paint][mask]alphamerge[lines];[back][lines]overlay=shortest=1:format=auto,")

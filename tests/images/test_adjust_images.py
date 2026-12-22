@@ -49,6 +49,18 @@ class AdjustImagesTest(ScriptTest):
             self.assertEqual(self.adjust("--crop", shape).size, size)
         self.assertEqual(self.adjust("--crop", "1:1").getpixel((0, 0)), (150, 90, 90))  # from the middle
 
+    def test_the_color_profile_is_kept_if_it_still_fits(self):
+        for mode, expected in (("RGB", b"profile"), ("L", None)):
+            with self.subTest(mode):
+                Image.new(mode, (20, 20)).save(str(self.dir / "p.png"), icc_profile=b"profile")
+                self.run_script("adjust_images.py", "p.png", "--turn", "left", "--overwrite")
+                self.assertEqual(self.open("p-adjusted.png").info.get("icc_profile"), expected)
+
+    def test_see_through_parts_become_white_in_jpeg(self):
+        Image.new("RGBA", (20, 20), (255, 0, 0, 0)).save(str(self.dir / "clear.png"))
+        self.run_script("adjust_images.py", "clear.png", "--mirror", "-o", "b.jpg")
+        self.assertGreater(min(self.open("b.jpg").getpixel((5, 5))), 250)
+
     def test_colors(self):
         self.assertEqual(self.adjust("--brightness", 50).getpixel((2, 2)), (225, 135, 135))
         self.assertEqual(self.adjust("--brightness", -100).getpixel((2, 2)), (0, 0, 0))
