@@ -20,6 +20,17 @@ On Windows, use `python` instead of `python3`. Then open `http://localhost:8765`
 
 Ctrl+C stops the web app and the scripts that it is running.
 
+## Run a script
+
+![The web app after a preview of Tidy folder. It lists five files with the folders they would go to, above a button that says Apply these changes.](pictures/web-app.png)
+
+1. Sign in with the password and pick a script on the left.
+2. Choose the files or the folder, and any options. An option that you leave alone keeps its default.
+3. Press the button. The output appears below it while the script runs.
+4. For a script that moves, renames or deletes files, read the preview. Then press "Apply these changes".
+
+"The same as a command" shows what to type in a terminal to do the same.
+
 ## Use it from other computers
 
 Add `--lan`. The web app then prints the address to open on the other computers, such as `http://192.168.1.20:8765`.
