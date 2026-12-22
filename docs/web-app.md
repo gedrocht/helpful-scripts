@@ -8,7 +8,7 @@ Runs every script from a web browser, on the computer itself or from others on t
 python3 webapp/server.py --folder ~/Videos --folder ~/Downloads
 ```
 
-On Windows, use `python` instead of `python3`. Then open `http://localhost:8765`. The first start prints a password. It is shown only that once.
+On Windows, use `python` instead of `python3`. [`helpful web`](command.md) does the same. Then open `http://localhost:8765`. The first start prints a password. It is shown only that once.
 
 | Option | What it does |
 | --- | --- |

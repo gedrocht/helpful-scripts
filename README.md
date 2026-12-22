@@ -1,10 +1,27 @@
 # Helpful scripts
 
-Small command-line scripts for everyday chores with files, video, audio, images and servers. They need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video and audio scripts also need ffmpeg.
+A toolkit for everyday chores with files, video, audio, images, tables and servers. It is made of small scripts that each do one job, and one command that finds them, runs them, and combines them into jobs. The scripts need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video and audio scripts also need ffmpeg.
 
 **The documentation is easiest to read on [its website](https://gedrocht.github.io/helpful-scripts/).**
 
-To run them from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md).
+## Start here
+
+```sh
+python3 helpful.py                       # list every script
+python3 helpful.py find photos date      # find one by what it does
+python3 helpful.py sort_photos --help    # see its options
+python3 helpful.py doctor                # check what this computer is missing
+python3 helpful.py install               # from now on, "helpful" works from any folder
+```
+
+- [The helpful command](docs/command.md) explains the rest of what it can do.
+- [Jobs](docs/jobs.md) run several scripts in order, by hand or every night: a backup, then deleting old backups, then checking the server.
+
+To run the scripts from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md).
+
+## The scripts
+
+Each one also works by itself, without the `helpful` command.
 
 ### File scripts
 
@@ -17,6 +34,8 @@ These are in `scripts/files/`.
 | [`tidy_folder.py`](docs/files/tidy_folder.md) | Sorts loose files into subfolders by type | Only with `--apply` |
 | [`backup_folder.py`](docs/files/backup_folder.md) | Saves a folder as a dated zip file | Only adds the zip |
 | [`prune_backups.py`](docs/files/prune_backups.md) | Deletes old backups, keeping some of each age | Only with `--apply` |
+| [`compare_folders.py`](docs/files/compare_folders.md) | Lists what is missing or different between two folders | No |
+| [`verify_files.py`](docs/files/verify_files.md) | Notices files that get damaged or disappear over the years | Only adds a hidden list |
 
 `files_common.py` holds the code they share. Keep it in the same folder.
 
@@ -62,6 +81,18 @@ These are in `scripts/images/`. Only `shrink_images.py` needs something extra: `
 
 `image_common.py` holds the code they share. They also use `video_common.py`, so keep the two folders together.
 
+### Data scripts
+
+These are in `scripts/data/`, for tables in CSV, TSV and JSON files. They never change the original.
+
+| Script | What it does |
+| --- | --- |
+| [`convert_table.py`](docs/data/convert_table.md) | Converts between CSV, TSV and JSON, or into a Markdown table |
+| [`clean_table.py`](docs/data/clean_table.md) | Removes duplicate rows, empty rows and stray spaces, and sorts |
+| [`summarize_table.py`](docs/data/summarize_table.md) | Shows the columns, with their lowest, highest and most common values |
+
+`table_common.py` holds the code they share. They also use the code of the video and file scripts, so keep the three folders together. They don't need ffmpeg.
+
 ### System scripts
 
 These are in `scripts/system/`, for Linux servers. They change nothing.
@@ -104,7 +135,7 @@ python3 scripts/video/extract_audio.py talk.mp4 --format mp3
 python3 scripts/video/preview_sheet.py talk.mp4
 ```
 
-Audio, image and system examples:
+Audio, image, data and system examples:
 
 ```sh
 python3 scripts/audio/clean_audio.py interview.mp3 --strength strong
@@ -113,6 +144,8 @@ python3 scripts/audio/split_audio.py book.m4b --chapters
 python3 scripts/images/shrink_images.py *.jpg --max-size 1600
 python3 scripts/images/remove_photo_info.py photo.jpg
 python3 scripts/images/sort_photos.py ~/Unsorted ~/Pictures
+python3 scripts/data/convert_table.py sales.csv --to json
+python3 scripts/data/clean_table.py contacts.csv --unique email
 python3 scripts/system/check_server.py --service nginx
 sudo python3 scripts/system/find_space.py
 ```

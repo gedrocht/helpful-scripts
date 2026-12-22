@@ -13,7 +13,7 @@ COMMANDS = [path for path in EVERY_FILE if not path.stem.endswith("_common")]
 
 class RepositoryTest(unittest.TestCase):
     def test_scripts_are_found(self):
-        self.assertGreaterEqual(len(COMMANDS), 22)
+        self.assertGreaterEqual(len(COMMANDS), 27)
 
     def test_every_script_has_its_own_tests(self):
         for path in EVERY_FILE:
@@ -37,7 +37,7 @@ class RepositoryTest(unittest.TestCase):
                 self.assertIn(f"`{path.name}`", readme)
 
     def test_every_script_parses_as_python_3_8(self):
-        for path in EVERY_FILE:
+        for path in [*EVERY_FILE, *(ROOT / "toolkit").glob("*.py"), ROOT / "helpful.py"]:
             with self.subTest(path.name):
                 ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 8))
 

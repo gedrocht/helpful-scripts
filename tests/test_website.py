@@ -86,7 +86,7 @@ class WebsiteTest(unittest.TestCase):
             self.assertTrue((self.site / name).is_file(), name)
 
     def test_code_reference_has_every_function(self):
-        for path in [*SCRIPTS.rglob("*.py"), *(ROOT / "webapp").glob("*.py")]:
+        for path in [*SCRIPTS.rglob("*.py"), *(ROOT / "webapp").glob("*.py"), *(ROOT / "toolkit").glob("*.py")]:
             name = "web-app" if path.parent.name == "webapp" else path.parent.name
             page = (self.site / "code" / f"{name}.html").read_text(encoding="utf-8")
             for name in re.findall(r"^def (\w+)", path.read_text(encoding="utf-8"), re.M):

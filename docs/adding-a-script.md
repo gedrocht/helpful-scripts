@@ -2,24 +2,24 @@
 
 Every script comes with a test and documentation in the same change. The tests fail if the documentation is missing.
 
-Scripts are sorted into folders by category: `files`, `video`, `audio`, `images` and `system`. Tests and documentation use the same folders. For a new category, add its folder to all three.
+Scripts are sorted into folders by category: `files`, `video`, `audio`, `images`, `data` and `system`. Tests and documentation use the same folders. For a new category, add its folder to all three, and its name to `CATEGORIES` in `website/build.py` and `webapp/static/app.js`.
 
 ## What a script needs
 
 - It runs on Python 3.8, with only the standard library, on a server without a screen.
-- If it can't do without a package, use one that Ubuntu 20.04 offers through `apt`, and say how to install it when it is missing. `--help` must work without it. So far, only `shrink_images.py` needs one (Pillow).
+- If it can't do without a package, use one that Ubuntu 20.04 offers through `apt`, and say how to install it when it is missing. `--help` must work without it. So far, only `shrink_images.py` needs one (Pillow). Add it to `doctor` in `toolkit/setup.py`.
 - It starts with a one-line docstring that says what it does. `--help` shows that line.
 - If it changes or moves files, it shows a preview unless `--apply` is given.
 - If it writes a file, it never replaces an existing one unless told to.
 - It explains expected problems in one line, not with a traceback, and exits with code 1.
 
-A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md). Audio and image scripts can use them too, by importing `audio_common` or `image_common` first. Shared code goes in a file whose name ends in `_common.py`.
+A video script uses the helpers in `video_common.py`, which take care of most of this. See [How the video scripts work](video-common.md). Audio, image and data scripts can use them too, by importing `audio_common`, `image_common` or `table_common` first. Shared code goes in a file whose name ends in `_common.py`.
 
 A file script uses `files_common.py`. `folder_argument` refuses empty names, `say` prints without failing when the output is cut off by `| head`, `carry_out` goes through the changes and says how far it got if it is stopped, and `run` handles Ctrl+C and dropped SSH sessions.
 
-## In the web app
+## In the helpful command and the web app
 
-A new script appears in [the web app](web-app.md) by itself. For an option that takes a file or folder, use `Path`, `path_argument` or `folder_argument` as its type, so that the web app checks the path. A preview has to end with a line that starts with `Preview only:` and the number of changes.
+A new script appears in [the helpful command](command.md) and [the web app](web-app.md) by itself. Don't give it the name of a command, such as `list`. For an option that takes a file or folder, use `Path`, `path_argument` or `folder_argument` as its type, so that the web app checks the path. A preview has to end with a line that starts with `Preview only:` and the number of changes.
 
 ## Documentation
 

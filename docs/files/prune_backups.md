@@ -35,6 +35,8 @@ This cron line makes a backup every night and then deletes old ones. The `&&` me
 30 2 * * * cd /home/you/helpful-scripts/scripts/files && python3 backup_folder.py /home/you/Documents /mnt/backups && python3 prune_backups.py /mnt/backups --apply
 ```
 
+[A job](../jobs.md) does the same without the long line, and keeps a log.
+
 ## Good to know
 
 - Only files with names that `backup_folder.py` writes, such as `Documents_2026-12-21_023000.zip`, are ever deleted.

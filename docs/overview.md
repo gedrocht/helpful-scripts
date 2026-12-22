@@ -1,6 +1,8 @@
 # What this is
 
-Helpful scripts is a collection of small programs for everyday computer chores: sorting a messy folder, making a video small enough to send, backing up a server, or finding out why a disk is full. Each program does one job. You start it by typing one line, and it tells you in plain words what it did.
+Helpful scripts is a collection of small programs for everyday computer chores: sorting a messy folder, making a video small enough to send, cleaning up a list of contacts, backing up a server, or finding out why a disk is full. Each program does one job. You start it by typing one line, and it tells you in plain words what it did.
+
+[One command](command.md) finds and runs them all. [Jobs](jobs.md) run several in a row, such as every night.
 
 ## Who it is for
 
@@ -28,6 +30,6 @@ There is no undo, so read the preview before you add `--apply`.
 
 ## What it isn't
 
-There are no windows or buttons, only commands, unless you start [the web app](web-app.md). The scripts don't run by themselves either, but you can [put one on a schedule](getting-started.md#run-one-on-a-schedule).
+There are no windows or buttons, only commands, unless you start [the web app](web-app.md). The scripts don't run by themselves either, but you can [put them on a schedule](jobs.md#run-it-on-a-schedule).
 
 If a word here is new to you, look it up in [Words explained](glossary.md).

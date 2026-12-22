@@ -37,6 +37,14 @@ Short explanations of the technical words in this documentation.
 - **HDR:** Video with brighter and richer colors than usual, which needs a screen that supports it.
 - **Exif:** Details that a camera hides in a photo, such as the date, the camera and often the place.
 
+## Tables
+
+- **CSV:** A table as plain text, with one row on each line and commas between the columns. Every spreadsheet program can open and save it.
+- **TSV:** The same with tabs instead of commas.
+- **JSON:** A way to write data as text that most programs and websites use to exchange it.
+- **JSON Lines:** JSON with one row on each line, which suits very long lists.
+- **UTF-8:** The usual way to store text today, with the letters of all languages.
+
 ## Working on the scripts
 
 - **Repository:** The folder with all the files of a project and the history of every change.

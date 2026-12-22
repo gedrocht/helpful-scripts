@@ -7,6 +7,8 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 ## Using the scripts
 
 - [Getting started](getting-started.md): installing, running a script, and running one on a server or on a schedule
+- [The helpful command](command.md): one command that finds and runs every script
+- [Jobs](jobs.md): running several scripts in order, by hand or on a schedule
 - [The web app](web-app.md): running the scripts from a browser, also from other computers on the network
 - [Problems and fixes](troubleshooting.md): what the error messages mean
 - [Words explained](glossary.md): short explanations of technical words
@@ -18,6 +20,8 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [tidy_folder](files/tidy_folder.md) | Sort loose files into subfolders by type |
 | [backup_folder](files/backup_folder.md) | Save a folder as a dated zip file |
 | [prune_backups](files/prune_backups.md) | Delete old backups, keeping some of each age |
+| [compare_folders](files/compare_folders.md) | List what is missing or different between two folders |
+| [verify_files](files/verify_files.md) | Notice files that get damaged or disappear |
 
 | Video scripts | |
 | --- | --- |
@@ -42,6 +46,12 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [shrink_images](images/shrink_images.md) | Make pictures smaller, and convert them |
 | [remove_photo_info](images/remove_photo_info.md) | Remove hidden details, such as the location |
 | [sort_photos](images/sort_photos.md) | Sort photos into folders by date |
+
+| Data scripts | |
+| --- | --- |
+| [convert_table](data/convert_table.md) | Convert tables between CSV, TSV, JSON and Markdown |
+| [clean_table](data/clean_table.md) | Remove duplicate rows, empty rows and stray spaces |
+| [summarize_table](data/summarize_table.md) | Show what is in a table |
 
 | System scripts | |
 | --- | --- |

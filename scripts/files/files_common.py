@@ -57,15 +57,20 @@ def name_length(name):
     return len(os.fsencode(name))
 
 
+def mute():
+    """Send the rest of the output nowhere, once nobody reads it any more."""
+    # Python tries to write what is left when it exits, so that has to go somewhere too.
+    nowhere = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nowhere, sys.stdout.fileno())
+    os.close(nowhere)
+
+
 def say(text):
     """Print a line. If nobody reads the output any more, as after "| head", carry on without it."""
     try:
         print(text, flush=True)
     except OSError:
-        # Python tries to write what is left when it exits, so that has to go somewhere too.
-        nowhere = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(nowhere, sys.stdout.fileno())
-        os.close(nowhere)
+        mute()
 
 
 def carry_out(plan, action, doing):

@@ -171,3 +171,39 @@ The output type, or the kind of change, can't keep them. The original still has 
 ### "ffmpeg failed (see the messages above)"
 
 The lines above it are ffmpeg's own explanation. A full disk and a damaged input are common causes.
+
+## Tables
+
+### "isn't valid CSV"
+
+The message says in which line. Often a quote is never closed, or there is text right after a closing quote. Correct the line in a text editor.
+
+### Everything ends up in one column
+
+The separator was recognized wrongly. Name it, such as `convert_table.py --input-separator semicolon`.
+
+### "this file isn't UTF-8, so it was read as Windows text"
+
+Older Windows programs save text in another way. If letters with accents look wrong in the result, save the original as UTF-8 in the program it comes from.
+
+## The helpful command and jobs
+
+### "helpful: command not found"
+
+Run `python3 helpful.py install` in the folder of the scripts, and then sign out and in again. If you moved that folder, run it once more.
+
+### "no file matches"
+
+A `*` or `?` in a job stands for file names, and there were none. Paths start from your home folder, so write `~/Videos/*.mov` and not `*.mov`. If it isn't about files, put it in quotes.
+
+### "a quote isn't closed"
+
+There is a single `'` or `"` in that line of the job. Put double quotes around a name with a `'` in it: `~/"Ann's files"`.
+
+### "is still running"
+
+The job was started before and hasn't finished. `helpful job log NAME` shows how far it is.
+
+### A job works by hand but not on a schedule
+
+Read `helpful job log NAME`. Often a disk wasn't connected, or the schedule belongs to another user, such as root, whose jobs and home folder are different.
