@@ -1,0 +1,15 @@
+# How the notes of a release are sorted. The labels come from .github/labeler.yml.
+changelog:
+  exclude:
+    labels: [skip-notes]
+  categories:
+    - title: Video, audio and images
+      labels: [video, audio, images]
+    - title: Files, data and servers
+      labels: [files, data, system]
+    - title: The web app and the API
+      labels: [web app]
+    - title: The helpful command
+      labels: [command]
+    - title: Everything else
+      labels: ["*"]

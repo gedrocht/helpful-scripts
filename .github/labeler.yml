@@ -1,0 +1,34 @@
+# Which label a pull request gets for the files that it changes.
+video:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/video/**"
+audio:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/audio/**"
+images:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/images/**"
+files:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/files/**"
+data:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/data/**"
+system:
+  - changed-files:
+      - any-glob-to-any-file: "scripts/system/**"
+web app:
+  - changed-files:
+      - any-glob-to-any-file: "webapp/**"
+command:
+  - changed-files:
+      - any-glob-to-any-file: "toolkit/**"
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: "docs/**"
+website:
+  - changed-files:
+      - any-glob-to-any-file: "website/**"
+checks:
+  - changed-files:
+      - any-glob-to-any-file: ".github/**"

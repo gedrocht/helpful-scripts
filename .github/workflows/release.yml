@@ -1,0 +1,45 @@
+# Makes a release from main: in the Actions tab, pick "Release" and press "Run workflow". The version is the one in
+# toolkit/__init__.py, so change that first, in a pull request.
+name: Release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # to add the tag and the release
+      id-token: write # to sign where the files come from
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pack the files
+        id: pack
+        run: python3 website/release.py --output dist >> "$GITHUB_OUTPUT"
+      - name: Stop if this version is out already
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::Version $VERSION is out already. Change VERSION in toolkit/__init__.py first."
+            exit 1
+          fi
+      # Lets anyone check that a file was made here: gh attestation verify FILE --repo gedrocht/helpful-scripts
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+      - name: Publish the release
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Helpful scripts $VERSION" --generate-notes

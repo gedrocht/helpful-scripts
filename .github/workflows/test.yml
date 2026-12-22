@@ -40,7 +40,7 @@ jobs:
         with:
           python-version: "3.x"
       - run: pip install -r requirements-dev.txt
-      - run: ruff check .
+      - run: ruff check --output-format=github . # shows each problem beside its line in the pull request
       # Without GitHub's own mirror, which once took 13 minutes to send ffmpeg.
       - run: |
           sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
@@ -51,6 +51,16 @@ jobs:
           coverage combine
           coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
           coverage report
+      # What the tests don't reach, line by line. Download it from the page of the run.
+      - run: coverage html --fail-under=0
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: htmlcov
+          retention-days: 14
+          if-no-files-found: ignore
 
   other-systems:
     strategy:
