@@ -101,6 +101,10 @@ def split(path, args):
         with tempfile.TemporaryDirectory(prefix=".partial-", dir=str(folder)) as temporary:
             # An absolute path, because ffmpeg takes a relative one with a colon for a web address.
             write_parts(media, times, titles, names, Path(temporary).absolute(), kind)
+            # Another run can have made them in the meantime, such as one from the web app.
+            for target in (folder / name for name in names):
+                if os.path.lexists(target) and not args.overwrite:
+                    raise VideoError(f"{target} was made by something else in the meantime (add --overwrite to replace it)")
             for name in names:
                 os.replace(Path(temporary, name), folder / name)
                 WRITTEN.append((folder / name).absolute())

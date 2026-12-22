@@ -88,6 +88,22 @@ Only the folders given with `--folder` can be used, and links that lead out of t
 
 Names that start with a dot often hold settings and keys, so the web app refuses them. Use the script in a terminal instead.
 
+### "port 8765 is in use"
+
+The web app is probably running already, so try to open `http://localhost:8765` first. If something else uses the port, choose another one with `--port`, such as `--port 8800`.
+
+### "You changed the options after this preview"
+
+The preview shows what the earlier options do. Press "Preview" again, and then apply that one.
+
+### "These are too many files for one run"
+
+The system limits how long one command can be. On Windows that is about 32,000 characters, often a few hundred files. Choose fewer files, and run the script again for the rest.
+
+### "was made by something else in the meantime"
+
+While the script was working, something else saved a file with the name of the result, such as a second run in the web app. That file was kept. Run the script again under another name, or turn on "Replace an earlier result" (`--overwrite` in a terminal) to replace it.
+
 ### "4 scripts are running already"
 
 Wait for one to finish, or open one under "Recent runs" and press "Stop".

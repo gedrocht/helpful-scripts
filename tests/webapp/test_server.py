@@ -1,9 +1,11 @@
 """Tests for the web app: who may use it, which files it may touch, and how it runs scripts."""
+import errno
 import http.client
 import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -78,6 +80,22 @@ class FoldersTest(ScriptTest):
         for name in ("secret", "open/a.txt", "open/missing"):
             with self.subTest(name), self.assertRaises(server.Refused):
                 self.folders.list(str(self.dir / name))
+
+
+    def test_the_filter_reaches_files_beyond_the_limit(self):
+        self.make({"many/Real.jpg": "", **{f"many/{number}.jpg": "" for number in range(5)}})
+        folders = server.Folders([self.dir / "many"])
+        with mock.patch.object(server, "MOST_LISTED", 3):
+            self.assertTrue(folders.list(str(self.dir / "many"))["cut"])
+            found = folders.list(str(self.dir / "many"), " rEAL ")
+        self.assertEqual(([entry["name"] for entry in found["entries"]], found["cut"]), (["Real.jpg"], False))
+        self.assertEqual(folders.list(str(self.dir / "many"), "lizard")["entries"], [])
+
+    def test_a_pasted_path_can_have_quotes(self):
+        file = self.dir / "open" / "a.txt"
+        for text in ('"{}"', ' "{}" ', " {}"):
+            self.assertEqual(self.folders.check(text.format(file)), file)
+        self.refused(f'"{self.dir / "secret"}"')
 
 
 class ArgumentsTest(ScriptTest):
@@ -232,6 +250,12 @@ class DoorTest(WebTest):
             with self.subTest(headers):
                 self.assertEqual(self.ask("POST", "/api/files", {}, **headers)[0], 403)
 
+    def test_a_closed_terminal_is_no_problem(self):
+        handler = mock.Mock(client_address=("192.0.2.1", 1))
+        with mock.patch("builtins.print", side_effect=OSError(5, "Input/output error")) as output:
+            LOG(handler, "signed in")
+        output.assert_called_once()
+
     def test_long_numbers_do_not_keep_the_server_busy(self):
         # Python 3.8 would need about 15 seconds for this one. Nobody has to be signed in to send it.
         begin = time.monotonic()
@@ -369,6 +393,14 @@ class RunTest(WebTest):
         self.assertIn("characters left out]", job["text"])
         self.assertTrue(job["can_apply"])
 
+    def test_too_many_files_for_one_command(self):
+        too_long = OSError("The filename or extension is too long")
+        too_long.winerror = 206
+        for error in (too_long, OSError(errno.E2BIG, "Argument list too long")):
+            with mock.patch.object(server.subprocess, "Popen", side_effect=error), \
+                    self.assertRaisesRegex(server.Refused, "too many files"):
+                self.runner.start("find_space", {"folder": str(self.dir)})
+
     def test_a_script_that_can_not_start(self):
         with mock.patch.object(server.subprocess, "Popen", side_effect=OSError("too long")):
             status, answer, _ = self.ask("POST", "/api/jobs", {"script": "check_server", "values": {}})
@@ -396,6 +428,19 @@ class StartTest(ScriptTest):
         self.make({"password.json": "{}"})
         self.assertIn("is damaged", self.run_server("--folder", self.dir, "--password-file", self.dir / "password.json",
                                                     ok=False))
+
+    def test_problems_at_the_start_are_explained(self):
+        file = self.dir / "password.json"
+        with socket.socket() as other:
+            other.bind(("127.0.0.1", 0))
+            other.listen()
+            port = other.getsockname()[1]
+            with self.assertRaises(SystemExit) as caught:
+                self.main("--folder", self.dir, "--password-file", file, "--port", port)
+        self.assertIn(f"port {port} is in use", caught.exception.code)
+        with mock.patch.object(server.getpass, "getpass", side_effect=EOFError), self.assertRaises(SystemExit) as caught:
+            self.main("--set-password", "--password-file", file)
+        self.assertIn("no terminal", caught.exception.code)
 
     def test_the_first_start(self):
         file = self.dir / "new" / "password.json"

@@ -18,6 +18,7 @@ const NAMES = {
 const CHOICES = {mp3: "MP3", m4a: "M4A", flac: "FLAC", wav: "WAV", jpg: "JPEG", png: "PNG", webp: "WebP",
   h264: "H.264", h265: "H.265", veryfast: "Very fast", veryslow: "Very slow"};
 const STATES = {running: "Running", done: "Finished", failed: "Finished with a problem", stopped: "Stopped"};
+const OLD_PREVIEW = "You changed the options after this preview. Preview again to apply them.";
 let state = null; // what /api/state says
 let timer = 0; // for the run that is being shown
 let shown = 0; // counts pages, so that a late answer doesn't draw over a newer page
@@ -197,7 +198,8 @@ function makeField(option) {
     box.placeholder = option.kind === "save" ? "Beside the original" : "";
     field.node = wrap(el("div", {className: "row"}, box, el("button", {type: "button", onclick: async () => {
       const chosen = await choose(option, box.value);
-      if (chosen) box.value = chosen[0];
+      if (!chosen) return; // cancelled, so nothing has changed
+      box.value = chosen[0];
       box.dispatchEvent(new Event("input", {bubbles: true}));
     }}, option.kind === "file" ? "Choose file" : "Choose folder")));
   } else {
@@ -290,6 +292,12 @@ function showScript(script, values = {}, job = null) {
     if (!output.isConnected) work.append(output);
     showRun(output, run, watch);
   };
+  // A preview shows what the old values do, so it must not be applied after they are changed. That can also happen
+  // while it is still running, so showRun looks at this too.
+  const changed = () => {
+    output.dataset.old = "yes";
+    output.querySelector(".apply")?.replaceWith(el("p", {className: "soft"}, OLD_PREVIEW));
+  };
   const form = el("form", {className: "options", onsubmit: async (event) => {
     event.preventDefault();
     problem.textContent = "";
@@ -300,6 +308,8 @@ function showScript(script, values = {}, job = null) {
       if (value !== undefined) filled[name] = value;
     }
     button.disabled = true;
+    const old = output.dataset.old;
+    delete output.dataset.old;
     try {
       const run = await call("/api/jobs", {script: script.id, values: filled});
       if (page === shown) {
@@ -307,15 +317,15 @@ function showScript(script, values = {}, job = null) {
         output.scrollIntoView({block: "nearest"});
       }
     } catch (error) {
+      if (old) output.dataset.old = old; // the output is still that of the earlier run
       problem.textContent = error.message;
     }
     button.disabled = false;
   }}, parts, problem, el("div", {className: "go"}, button,
     previews ? el("span", {className: "soft"}, "Nothing changes until you apply the preview.") : null));
-  // A preview shows what the old values do, so it must not be applied after they are changed.
-  form.addEventListener("input", () => output.querySelector(".apply")?.remove());
+  form.addEventListener("input", changed);
   form.addEventListener("click", (event) => {
-    if (event.target.closest(".files")) output.querySelector(".apply")?.remove();
+    if (event.target.closest(".files")) changed();
   });
   work.append(form);
   frame(el("header", {}, el("h1", {}, title(script.id)), el("p", {className: "soft"}, plain(script.summary)),
@@ -347,7 +357,8 @@ function showRun(box, job, watch) {
     time.textContent = duration(now.seconds);
     stop.hidden = now.status !== "running";
     if (now.status !== "running" && !text.textContent) text.textContent = "The script printed nothing.";
-    if (now.can_apply) {
+    if (now.can_apply && box.dataset.old) next.replaceChildren(el("p", {className: "soft"}, OLD_PREVIEW));
+    else if (now.can_apply) {
       const button = el("button", {className: "main", onclick: async () => {
         button.disabled = true;
         try {
@@ -409,11 +420,17 @@ function choose(option, near) {
   const picked = new Set();
   let place = null;
   let entries = [];
+  let cut = false; // the folder has more than the server lists, so the server has to filter
+  let wait = 0;
   return new Promise((resolve) => {
     const name = el("h2", {id: "chooser-title"}, !files ? "Choose a folder" : option.many ? "Choose files" : "Choose a file");
     const where = el("p", {className: "where"});
     const problem = el("p", {className: "error", role: "alert"});
-    const filter = el("input", {type: "search", placeholder: "Filter, such as .mp4", "aria-label": "Filter", oninput: () => draw()});
+    const filter = el("input", {type: "search", placeholder: "Filter, such as .mp4", "aria-label": "Filter", oninput: () => {
+      draw();
+      clearTimeout(wait);
+      if (cut) wait = setTimeout(search, 250);
+    }});
     const list = el("ul", {className: "list"});
     const all = el("button", {type: "button", onclick: () => {
       const paths = visible().filter((entry) => !entry.folder).map((entry) => entry.path);
@@ -456,14 +473,31 @@ function choose(option, near) {
       done.disabled = usePlace ? !place : !picked.size;
       done.textContent = usePlace ? "Use this folder" : !picked.size ? "Add files" : picked.size === 1 ? "Add 1 file" : `Add ${picked.size} files`;
     };
+    const count = (answer) => {
+      problem.textContent = answer.cut ? `Only the first ${answer.entries.length} are shown. Use the filter to find others.` : "";
+    };
+    const search = async () => {
+      const [path, words] = [place, filter.value];
+      try {
+        const answer = await call("/api/files", {path, filter: words});
+        if (path !== place || words !== filter.value) return; // a newer search or folder is on its way
+        entries = answer.entries;
+        count(answer);
+        draw();
+      } catch (error) {
+        problem.textContent = error.message;
+      }
+    };
     const open = async (path) => {
       try {
         const answer = await call("/api/files", {path});
+        clearTimeout(wait);
         place = answer.path;
         entries = answer.entries;
+        cut = answer.cut;
         filter.value = "";
         where.textContent = place || "Folders that the scripts may use";
-        problem.textContent = answer.cut ? `Only the first ${entries.length} are shown.` : "";
+        count(answer);
         up.disabled = answer.parent === null;
         up.onclick = () => open(answer.parent);
         draw();

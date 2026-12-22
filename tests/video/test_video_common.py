@@ -165,6 +165,17 @@ class OutputTest(ScriptTest):
                     safe_output(self.dir / name, [self.dir / "source.mp4"], overwrite):
                 self.fail("the script would have gone ahead")
 
+    def test_a_file_that_appears_in_the_meantime_needs_overwrite_too(self):
+        # Such as from two runs in the web app at once.
+        for overwrite, kept in ((False, "theirs"), (True, "ours")):
+            target = self.dir / "a.mp4"
+            with self.subTest(overwrite), contextlib.suppress(VideoError) if overwrite else \
+                    self.assertRaisesRegex(VideoError, "in the meantime"):
+                with safe_output(target, [], overwrite) as partial:
+                    partial.write_text("ours")
+                    target.write_text("theirs")
+            self.assertEqual([(path.name, path.read_text()) for path in self.dir.iterdir()], [("a.mp4", kept)])
+
     @needs_symlinks
     def test_a_broken_link_needs_overwrite_too(self):
         (self.dir / "a.mp4").symlink_to("missing")
