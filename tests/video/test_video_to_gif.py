@@ -2,7 +2,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests.video.media import VideoScriptTest, ffmpeg, probe
+from tests.video.media import VideoScriptTest, colors, ffmpeg, probe
 
 
 class VideoToGifTest(VideoScriptTest):
@@ -12,6 +12,27 @@ class VideoToGifTest(VideoScriptTest):
         info = probe(out)
         self.assertEqual(info["streams"][0]["width"], 200)
         self.assertAlmostEqual(info["seconds"], 2, delta=0.15)
+
+    def test_speed_and_bounce(self):
+        for args, seconds in ((["--speed", 2], 1), (["--speed", 0.5], 4), (["--bounce"], 4), (["--bounce", "--speed", 4], 1)):
+            with self.subTest(args):
+                self.run_script("video_to_gif.py", self.clip, "--end", 2, *args, "-o", "a.gif", "--overwrite")
+                self.assertAlmostEqual(probe(self.dir / "a.gif")["seconds"], seconds, delta=0.2)
+        self.run_script("video_to_gif.py", self.clip, "--end", 2, "--bounce", "-o", "b.gif")
+        first, last = (colors(self.dir / "b.gif", at, 32, 18) for at in (0, 3.8))
+        self.assertLess(max(abs(a - b) for one, two in zip(first, last) for a, b in zip(one, two)), 90)
+        text = self.run_script("video_to_gif.py", self.clip, "--bounce", "--fps", 50, "--width", 4096, "--speed", 0.1, "-o",
+                               "c.gif", ok=False)
+        self.assertIn("hold every picture in memory", text)
+
+    def test_colors_and_dither(self):
+        sizes = {}
+        for name, args in {"many": [], "few": ["--colors", 4], "none": ["--dither", "none"],
+                           "smooth": ["--dither", "smooth"]}.items():
+            self.run_script("video_to_gif.py", self.clip, "--end", 1, *args, "-o", f"{name}.gif")
+            sizes[name] = (self.dir / f"{name}.gif").stat().st_size
+        self.assertLess(sizes["few"], sizes["many"])
+        self.assertEqual(len(set(sizes.values())), 4)
 
     def test_gif_fits_size(self):
         out = self.dir / "a.gif"

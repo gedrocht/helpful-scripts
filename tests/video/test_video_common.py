@@ -9,11 +9,13 @@ from pathlib import Path
 from unittest import mock
 
 from tests.helpers import ScriptTest, lock, needs_locks, needs_symlinks
-from tests.video.media import VideoScriptTest, ffmpeg
+from tests.video.media import VideoScriptTest, codecs, colors, ffmpeg, sides, turn
 
+import stabilize_video
 import video_common
-from video_common import (Media, VideoError, audio_codec, check_length, choose_output, clock, h264, number, require,
-                          run, run_each, safe_output, subtitle_options, timestamp, track_names)
+from video_common import (CrashError, Media, VideoError, audio_codec, audio_options, check_length,
+                          choose_output, clock, even, even_size, filter_value, h264, has_filter, number, redraw, require, run, run_each, safe_output,
+                          subtitle_options, timestamp, track_names)
 
 
 def media(path="a.mkv", duration=10, video=None, audio=(), subtitles=()):
@@ -42,6 +44,36 @@ class ParsingTest(unittest.TestCase):
 
     def test_clock(self):
         self.assertEqual([clock(0), clock(90.9), clock(3661)], ["0:00:00", "0:01:30", "1:01:01"])
+
+
+class CrashTest(unittest.TestCase):
+    def test_a_crash_is_not_an_ordinary_error(self):
+        for code, kind in ((-11, CrashError), (0xC0000005, CrashError), (1, VideoError)):
+            with self.subTest(code), mock.patch("subprocess.run", return_value=mock.Mock(returncode=code)):
+                with self.assertRaises(VideoError) as caught:
+                    video_common.ffmpeg("a.mp4")
+                self.assertIs(type(caught.exception), kind)
+
+    def test_stabilizing_survives_one_crash(self):
+        for problems, worked in (([CrashError("x"), None], True), ([CrashError("x"), CrashError("x")], False),
+                                 ([VideoError("x")], False)):
+            args = argparse.Namespace(strength="light", keep_edges=False, output=None, inputs=[], overwrite=False)
+            made = mock.Mock(return_value=media(video={"width": 64, "height": 64}))
+            with self.subTest(problems), mock.patch.multiple(
+                    stabilize_video, Media=made, has_filter=mock.Mock(return_value=True),
+                    ffmpeg=mock.DEFAULT, note=mock.DEFAULT, redraw=mock.Mock(side_effect=problems)):
+                with contextlib.nullcontext() if worked else self.assertRaises(VideoError):
+                    stabilize_video.stabilize(Path("a.mp4"), args)
+
+
+class OptionsTest(unittest.TestCase):
+    def test_even(self):
+        self.assertEqual([even(value) for value in (0, 1, 2, 3.1, 101, 102)], [2, 2, 2, 4, 100, 102])
+
+    def test_audio_options(self):
+        tracks = [{"channels": 6}, {}]
+        self.assertEqual(audio_options(tracks, ".mp4"), ["-c:a:0", "aac", "-b:a:0", "384k", "-c:a:1", "aac", "-b:a:1", "128k"])
+        self.assertEqual(audio_options(tracks[:1], ".wav"), ["-c:a:0", "pcm_s16le"])
 
 
 class MediaTest(unittest.TestCase):
@@ -246,6 +278,42 @@ class RealFileTest(VideoScriptTest):
         with self.assertRaisesRegex(VideoError, "may be damaged"):
             check_length(self.clip, 12)
 
+    def test_redraw(self):
+        source = self.dir / "a.mkv"
+        ffmpeg("-i", self.clip, "-i", self.tone, "-map", "0:v", "-map", "0:a", "-map", "1:a", "-t", 1, "-vf",
+               "scale=321:241,setsar=2,format=yuv444p", "-c:v", "libx264", source)
+        args = argparse.Namespace(overwrite=False)
+        media = Media(source)
+        self.assertEqual(even_size(media), (642, 240))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            redraw(media, self.dir / "b.mp4", "[in]negate[out]", args)
+        self.assertIn("642x240", printed.getvalue())
+        self.assertEqual((codecs(self.dir / "b.mp4"), sides(self.dir / "b.mp4")), (["h264", "aac", "aac"], (642, 240)))
+        with self.assertRaisesRegex(VideoError, "would replace the original"):
+            redraw(media, source, "[in]null[out]", argparse.Namespace(overwrite=True))
+        with self.assertRaisesRegex(VideoError, "must end in"):
+            redraw(media, self.dir / "b.webm", "[in]null[out]", args)
+
+    def test_redraw_gets_an_upright_picture(self):
+        turn(self.clip, self.dir / "a.mp4")
+        media = Media(self.dir / "a.mp4")
+        self.assertIn(media.rotation(), (90, 270))
+        with contextlib.redirect_stdout(io.StringIO()):
+            redraw(media, self.dir / "b.mp4", "[in]null[out]", argparse.Namespace(overwrite=False))
+        self.assertEqual((sides(self.dir / "b.mp4"), Media(self.dir / "b.mp4").rotation()), ((360, 640), 0))
+        for one, two in zip(colors(self.dir / "a.mp4", 1, 2, 2), colors(self.dir / "b.mp4", 1, 2, 2)):
+            for before, after in zip(one, two):
+                self.assertAlmostEqual(before, after, delta=8)
+
+    def test_file_names_in_filters(self):
+        name = "it's, [odd]; 100%=a.srt"
+        self.make({name: "1\n00:00:00,000 --> 00:00:09,000\nHello\n"})
+        ffmpeg("-i", self.clip, "-t", 0.1, "-vf", f"subtitles=filename={filter_value((self.dir / name).as_posix())}",
+               self.dir / "a.mp4")
+
+    def test_has_filter(self):
+        self.assertTrue(has_filter("scale"))
+        self.assertFalse(has_filter("scal"))
 
     def test_says_why_a_file_cannot_be_used(self):
         self.make({"notes.txt": "dear diary\n" * 50, "folder.mp4/x": ""})
