@@ -2,8 +2,8 @@
 """Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS."""
 import argparse
 
-from effects_common import EFFECTS, describe
-from video_common import (Media, VideoError, add_file_arguments, choose_output, clock, even_size, ffmpeg, number,
+from effects_common import EFFECTS, add_effect_arguments
+from video_common import (Media, VideoError, add_file_arguments, choose_output, clock, even_size, ffmpeg,
                           redraw, report, require_type, run_each, safe_output, timestamp)
 
 
@@ -28,12 +28,9 @@ def add_effect(path, args):
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="effects:\n" + "\n".join(f"  {name:13} {describe(name)}" for name in EFFECTS))
-    parser.add_argument("effect", choices=list(EFFECTS), metavar="effect", help="one of the names below")
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_effect_arguments(parser)
     add_file_arguments(parser)
-    parser.add_argument("--strength", type=number(1, 100, int), default=50, help="1 is subtle, 100 is extreme (default: 50)")
     parser.add_argument("--try-at", type=timestamp, metavar="TIME",
                         help="save only one picture from this time, such as 0:10, to see what it will look like")
     names = "|".join(name.replace("_", "-") for name in EFFECTS)

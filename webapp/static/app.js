@@ -192,7 +192,8 @@ function makeField(option) {
     // A choice that has to be made starts with the first one, and is always sent.
     const normal = option.default !== null ? String(option.default) : option.required ? option.choices[0] : "";
     const box = el("select", {id, ...about}, normal ? null : el("option", {value: ""}, "No change"),
-      option.choices.map((choice) => el("option", {value: choice}, CHOICES[choice] || title(choice))));
+      option.choices.map((choice) => el("option", {value: choice},
+        (CHOICES[choice] || title(choice)) + (option.meanings[choice] ? `: ${option.meanings[choice]}` : ""))));
     if (option.name === "hum" && !normal) box.options[0].textContent = "Leave it";
     box.value = normal;
     return {node: wrap(box), box, get: () => (box.value === normal && !option.required ? undefined : box.value),

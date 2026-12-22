@@ -5942,7 +5942,7 @@
     ],
     "operationId": "video_effects",
     "summary": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS",
-    "description": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS. effects:\n  posterize     Only a few shades of each color, like a printed poster\n  grayscale     Less color, down to black and white\n  sepia         Brown tones, like an old photo\n  negative      Opposite colors, like a film negative\n  solarize      Bright parts turn dark, like a photo that got light in the darkroom\n  vivid         Stronger colors and contrast\n  warm          Evening light\n  cold          Winter light\n  thermal       False colors, like a heat camera\n  night_vision  Green and grainy, like night goggles\n  dither        Few colors mixed with dots, like an old computer\n  newspaper     Only black and white dots\n  pocket_game   Four shades of green and big pixels, like a handheld game of 1989\n  fisheye       The middle bulges out, like through a door viewer\n  pinch         The middle is squeezed together\n  swirl         The picture is stirred around its middle\n  ripple        Waves, like a reflection in water\n  mirror        The left half is mirrored to the right. The strength makes no difference\n  kaleidoscope  One corner is mirrored to all four. The strength makes no difference\n  pixelate      Big square pixels\n  blur          Everything out of focus\n  sharpen       Crisper edges\n  glow          Bright parts shine, like in a dream\n  tilt_shift    Sharp only in the middle, so that everything looks like a toy\n  edges         White outlines on black\n  sketch        A pencil drawing\n  cartoon       Flat colors with dark outlines\n  emboss        Pressed into metal\n  vignette      Darker corners\n  film_grain    Moving grain, like on film\n  old_film      Brown, grainy, flickering and with dark corners\n  vhs           Smeared colors, noise and lines, like a video tape\n  scanlines     Dark lines, like an old television\n  color_shift   Red and blue slide apart, like a 3D film without glasses\n  glitch        Broken colors and stripes, like a bad connection",
+    "description": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS.",
     "requestBody": {
      "required": true,
      "content": {
@@ -5989,7 +5989,14 @@
            "color_shift",
            "glitch"
           ],
-          "description": "One of the names below"
+          "description": "What it should look like\n\n- `posterize`: Only a few shades of each color, like a printed poster\n- `grayscale`: Less color, down to black and white\n- `sepia`: Brown tones, like an old photo\n- `negative`: Opposite colors, like a film negative\n- `solarize`: Bright parts turn dark, like a photo that got light in the darkroom\n- `vivid`: Stronger colors and contrast\n- `warm`: Evening light\n- `cold`: Winter light\n- `thermal`: False colors, like a heat camera\n- `night_vision`: Green and grainy, like night goggles\n- `dither`: Few colors mixed with dots, like an old computer\n- `newspaper`: Only black and white dots\n- `pocket_game`: Four shades of green and big pixels, like a handheld game of 1989\n- `fisheye`: The middle bulges out, like through a door viewer\n- `pinch`: The middle is squeezed together\n- `swirl`: The picture is stirred around its middle\n- `ripple`: Waves, like a reflection in water\n- `mirror`: The left half is mirrored to the right. The strength makes no difference\n- `kaleidoscope`: One corner is mirrored to all four. The strength makes no difference\n- `pixelate`: Big square pixels\n- `blur`: Everything out of focus\n- `sharpen`: Crisper edges\n- `glow`: Bright parts shine, like in a dream\n- `tilt_shift`: Sharp only in the middle, so that everything looks like a toy\n- `edges`: White outlines on black\n- `sketch`: A pencil drawing\n- `cartoon`: Flat colors with dark outlines\n- `emboss`: Pressed into metal\n- `vignette`: Darker corners\n- `film_grain`: Moving grain, like on film\n- `old_film`: Brown, grainy, flickering and with dark corners\n- `vhs`: Smeared colors, noise and lines, like a video tape\n- `scanlines`: Dark lines, like an old television\n- `color_shift`: Red and blue slide apart, like a 3D film without glasses\n- `glitch`: Broken colors and stripes, like a bad connection"
+         },
+         "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "1 is subtle, 100 is extreme (default: 50)",
+          "default": 50
          },
          "inputs": {
           "type": "array",
@@ -6007,13 +6014,6 @@
           "type": "boolean",
           "description": "Replace the output file if it exists (never the original)",
           "default": false
-         },
-         "strength": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "description": "1 is subtle, 100 is extreme (default: 50)",
-          "default": 50
          },
          "try_at": {
           "type": "string",
@@ -6532,6 +6532,13 @@
       "items": {
        "type": "string"
       }
+     },
+     "meanings": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "What the choices mean, if their names don't say enough"
      },
      "hint": {
       "type": "string",

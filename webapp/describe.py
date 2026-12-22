@@ -88,6 +88,8 @@ def describe_option(action, groups):
         "required": bool(needed),
         "default": default if isinstance(default, (str, int, float)) else None,
         "choices": [str(choice) for choice in action.choices or ()],
+        # What the choices mean, if the script says so. See add_effect_arguments in effects_common.py.
+        "meanings": getattr(action, "meanings", {}),
         "hint": action.metavar or "",
         "help": (action.help or "") % {"default": default},
         "group": next((index for index, group in enumerate(groups) if action in group._group_actions), None),
@@ -104,7 +106,8 @@ def describe(path):
         "id": path.stem,
         "category": path.parent.name,
         "summary": parser.description,
-        "note": parser.epilog or "",
+        # Text with its own line breaks is a list for the terminal, such as the names of the effects.
+        "note": "" if parser.formatter_class is argparse.RawDescriptionHelpFormatter else parser.epilog or "",
         "options": [describe_option(action, groups) for action in parser._actions if action.dest != "help"],
     }
 

@@ -94,7 +94,9 @@ SCHEMAS = {
         many={**YES_NO, "description": "Whether it takes a list."},
         repeat={**YES_NO, "description": "Whether it is an option that can be repeated, which also takes a list."},
         required=YES_NO, default={"description": "What happens without it."},
-        choices={"type": "array", "items": {"type": "string"}}, hint=text("What to call the value."),
+        choices={"type": "array", "items": {"type": "string"}}, meanings={"type": "object", "additionalProperties": {"type": "string"},
+                      "description": "What the choices mean, if their names don't say enough"},
+            hint=text("What to call the value."),
         help=text("What it does."), min=NUMBER, max=NUMBER, whole=YES_NO,
         group={"type": ["integer", "null"], "description": "Only one option of each group can be used."},
         group_required={**YES_NO, "description": "Whether one of the group is needed."}),
@@ -139,6 +141,8 @@ def option_schema(option, others):
     about = option["help"][:1].upper() + option["help"][1:]
     if others:
         about = f"{about.rstrip('.')}. Not together with {' or '.join(others)}.".lstrip(". ")
+    if option["meanings"]:
+        about += "\n\n" + "\n".join(f"- `{name}`: {meaning}" for name, meaning in option["meanings"].items())
     if about:
         schema["description"] = about
     if option["default"] is not None and schema["type"] != "array" and kind != "time":

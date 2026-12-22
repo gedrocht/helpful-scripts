@@ -3,7 +3,10 @@
 Every effect is a function that takes a width, a height and a strength from 0 to 1, and returns an ffmpeg filter graph
 that turns [in] into [out]. Its docstring is the description that people see.
 """
+import argparse
 import math
+
+from video_common import number
 
 EFFECTS = {}
 
@@ -27,6 +30,16 @@ def simple(filters):
 def describe(name):
     """Return what an effect does, in one line."""
     return EFFECTS[name].__doc__.splitlines()[0]
+
+
+def add_effect_arguments(parser):
+    """Add the name of the effect and --strength. --help lists all effects below the options."""
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    parser.epilog = "effects:\n" + "\n".join(f"  {name:13} {describe(name)}" for name in EFFECTS)
+    action = parser.add_argument("effect", choices=list(EFFECTS), metavar="effect", help="what it should look like")
+    action.meanings = {name: describe(name) for name in EFFECTS}  # the web app shows them beside the names
+    parser.add_argument("--strength", type=number(1, 100, int), metavar="PERCENT", default=50,
+                        help="1 is subtle, 100 is extreme (default: 50)")
 
 
 # --- Colors ---
