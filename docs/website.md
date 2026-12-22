@@ -17,7 +17,7 @@ Then open `_site/index.html` in a browser. It works without a web server or an i
 | --- | --- |
 | Start page | [What this is](overview.md), and the tables of scripts in `docs/README.md` |
 | Manual and technical pages | The file in `docs/` with the same name |
-| Code reference | The docstrings in `scripts/` |
+| Code reference | The docstrings in `scripts/` and `webapp/` |
 | Search | The headings and text of all pages |
 
 The look is in `website/style.css`, and the search and the copy buttons are in `website/page.js`. The fonts are part of the repository, so the site loads nothing from elsewhere.
@@ -25,6 +25,8 @@ The look is in `website/style.css`, and the search and the copy buttons are in `
 ## Add a page
 
 A page for a script appears by itself once it is linked in `docs/README.md`. For any other page, add its name to `MANUAL` or `TECHNICAL` at the top of `website/build.py`. The build stops with a message if a page is in neither.
+
+Pictures go in `docs/pictures/`. Use only made-up files and names in a screenshot, because everyone can see it. If the look of the web app changes, replace `web-app.png` too.
 
 ## How it gets online
 

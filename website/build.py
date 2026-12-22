@@ -83,12 +83,11 @@ def docstring(node):
     return re.sub(r"([*_<>\[\]])", r"\\\1", ast.get_docstring(node) or "")
 
 
-def code_reference(category):
-    """Return a Markdown page with every function in one folder of scripts."""
-    lines = [f"# Code reference: {CATEGORIES[category][0].lower()}", "",
-             f"The functions in `scripts/{category}/`, with the descriptions from the code. The names link to the code "
-             "on GitHub."]
-    paths = sorted((ROOT / "scripts" / category).glob("*.py"), key=lambda p: (not p.stem.endswith("_common"), p.name))
+def code_reference(title, folder):
+    """Return a Markdown page with every function in one folder."""
+    lines = [f"# Code reference: {title}", "",
+             f"The functions in `{folder}/`, with the descriptions from the code. The names link to the code on GitHub."]
+    paths = sorted((ROOT / folder).glob("*.py"), key=lambda p: (not p.stem.endswith("_common"), p.name))
     for path in paths:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         source = CODE + path.relative_to(ROOT).as_posix()
@@ -132,7 +131,8 @@ def menu(scripts, titles, current, base):
         *(group(CATEGORIES[category][0], [link(f"{category}/{name}.html", name) for name, _ in entries])
           for category, entries in scripts.items()),
         "<h2>Technical</h2>", f"<ul>{''.join(pages(TECHNICAL))}</ul>",
-        group("Code reference", [link(f"code/{category}.html", CATEGORIES[category][0]) for category in scripts]),
+        group("Code reference", [link(f"code/{category}.html", CATEGORIES[category][0]) for category in scripts]
+              + [link("code/web-app.html", "Web app")]),
     ])
 
 
@@ -179,7 +179,8 @@ def build(output):
     if forgotten:
         raise ValueError(f"not in the menu: {', '.join(sorted(forgotten))}. See docs/website.md")
     for category in scripts:
-        pages[f"code/{category}.html"] = code_reference(category)
+        pages[f"code/{category}.html"] = code_reference(CATEGORIES[category][0].lower(), f"scripts/{category}")
+    pages["code/web-app.html"] = code_reference("web app", "webapp")
 
     rendered = {url: render(text) for url, text in pages.items()}
     titles = {url: title for url, (title, _, _) in rendered.items()}
@@ -212,6 +213,7 @@ def build(output):
     for name in ("style.css", "page.js"):
         shutil.copyfile(str(HERE / name), str(output / name))
     shutil.copytree(str(HERE / "fonts"), str(output / "fonts"), dirs_exist_ok=True)
+    shutil.copytree(str(DOCS / "pictures"), str(output / "pictures"), dirs_exist_ok=True)
     return len(rendered) + 1
 
 

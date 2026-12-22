@@ -16,6 +16,11 @@ Short explanations of the technical words in this documentation.
 
 - **Server:** A computer that runs day and night without a screen. You use it from another computer.
 - **SSH:** The usual way to open a terminal on another computer over the network.
+- **Local network (LAN):** The computers that are connected to the same router, such as those in your home.
+- **Address:** The numbers by which computers on a network find each other, such as `192.168.1.20`.
+- **Port:** A number after the address that says which program on that computer you want, such as 8765 for the web app.
+- **Firewall:** A guard that decides which connections from other computers are let in.
+- **Hash:** A scrambled form of a password. It can be used to check the password, but not to read it.
 - **tmux:** A program that keeps your terminal running on the server after you disconnect.
 - **cron:** The part of Linux that runs commands on a schedule, such as every night.
 - **sudo:** Put in front of a command to run it as the administrator.
@@ -36,5 +41,6 @@ Short explanations of the technical words in this documentation.
 
 - **Repository:** The folder with all the files of a project and the history of every change.
 - **Pull request:** A proposed change on GitHub, which can be checked before it becomes part of the project.
+- **Git:** The program that keeps the history of a repository. `git clone` gets a copy, and `git pull` brings that copy up to date.
 - **Docstring:** The description at the top of a function in Python code. The code reference is made from these.
 - **ffprobe:** A part of ffmpeg that tells what is in a file, such as its length and size.

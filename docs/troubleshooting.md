@@ -66,6 +66,40 @@ Run the `sudo apt install` command in the message. Outside Ubuntu, use `python3 
 
 The file is damaged, or is a type that Pillow doesn't know, such as an iPhone's HEIC.
 
+## The web app
+
+### Other computers can't open it
+
+Start it with `--lan`, use the address that it prints, and check the firewall. [Use it from other computers](web-app.md#use-it-from-other-computers) has the steps.
+
+### You forgot the password
+
+Stop the web app, run it once with `--set-password`, and start it again. The old password can't be shown, because only a hash of it is stored.
+
+### "Too many wrong passwords. Wait a minute and try again."
+
+After 5 wrong passwords in a minute, the same computer has to wait. Then try again.
+
+### "This is outside the folders that the web app may use"
+
+Only the folders given with `--folder` can be used, and links that lead out of them don't count. Start the web app again with one more `--folder`.
+
+### "Hidden files and folders can't be used here"
+
+Names that start with a dot often hold settings and keys, so the web app refuses them. Use the script in a terminal instead.
+
+### "4 scripts are running already"
+
+Wait for one to finish, or stop one under "Recent runs".
+
+### "The web app doesn't answer. Is it still running?"
+
+The program on the computer was stopped, or the connection to it is gone. Start it again. Scripts that were running then have been stopped.
+
+### "the folder of the scripts themselves can't be used"
+
+A `--folder` may not be the `helpful-scripts` folder or anything in it. Choose another one.
+
 ## Video scripts
 
 ### "ffmpeg is not installed" (or ffprobe, or gifsicle)
