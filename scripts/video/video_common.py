@@ -286,9 +286,21 @@ def safe_output(target, sources, overwrite):
             raise VideoError(f"{target} was made by something else in the meantime (add --overwrite to replace it)")
         os.replace(partial, target)
         WRITTEN.append(target)
+        tell(target)
     finally:
         if partial.exists():
             partial.unlink()
+
+
+def tell(target):
+    """Add a finished file to the list that the web app asks for, so that it can show the results."""
+    results = os.environ.get("HELPFUL_RESULTS")
+    if results:
+        try:
+            with open(results, "a", encoding="ascii") as file:
+                file.write(json.dumps(str(target)) + "\n")
+        except OSError:
+            pass  # the file itself is fine, and that is what matters
 
 
 def megabytes(path):

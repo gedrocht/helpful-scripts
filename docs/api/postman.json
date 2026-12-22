@@ -35,6 +35,10 @@
   {
    "key": "script",
    "value": "video_to_gif"
+  },
+  {
+   "key": "number",
+   "value": "0"
   }
  ],
  "event": [
@@ -2309,6 +2313,29 @@
         "runs",
         "{{run}}",
         "events"
+       ]
+      }
+     },
+     "response": []
+    },
+    {
+     "name": "Open or download a result",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "description": "Sends the file with its own media type. A `Range` header gets a part of it, with status 206. Read-only access tokens can't use this.",
+      "url": {
+       "raw": "{{address}}/api/v1/runs/{{run}}/results/{{number}}",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "runs",
+        "{{run}}",
+        "results",
+        "{{number}}"
        ]
       }
      },

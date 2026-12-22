@@ -23,7 +23,7 @@ The token is shown only this once. The web app doesn't have to be running, or to
 | Option | What it does |
 | --- | --- |
 | `--new-token NAME` | Makes a token and shows it |
-| `--read-only` | With `--new-token`: the token can look at runs, folders and counters, but not start, stop or apply anything |
+| `--read-only` | With `--new-token`: the token can look at runs, folders and counters, but not start, stop or apply anything, or open results |
 | `--list-tokens` | Shows the names of the tokens |
 | `--remove-token NAME` | Makes a token useless, right away |
 
@@ -45,6 +45,12 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8765/api/v1/runs/ID     
 curl -N -H "Authorization: Bearer $TOKEN" http://localhost:8765/api/v1/runs/ID/events  # or follow it live
 ```
 
+When it is over, `results` lists the files that it made. This saves the first one:
+
+```sh
+curl -OJ -H "Authorization: Bearer $TOKEN" http://localhost:8765/api/v1/runs/ID/results/0
+```
+
 The options have the same names as on the command line, with `_` instead of `-`. After a run in the web app, "The same with the API" shows the request for it.
 
 A script that moves, renames or deletes files only shows a preview. If the finished run has `can_apply`, then `POST /api/v1/runs/ID/apply` makes the changes.
@@ -57,6 +63,7 @@ A script that moves, renames or deletes files only shows a preview. If the finis
 | `POST /scripts/NAME/runs` | Starts a script |
 | `GET /runs`, `GET /runs/ID` | The last runs, or one with its output. `?from=100` leaves out the first 100 characters. |
 | `GET /runs/ID/events` | The output of a run while it is printed, as server-sent events |
+| `GET /runs/ID/results/NUMBER` | Sends a file that the run made. `?download=1` makes a browser save it instead of showing it. |
 | `POST /runs/ID/apply` | Makes the changes of a preview |
 | `POST /runs/ID/stop` | Stops a script |
 | `DELETE /runs/ID` | Removes a finished run from the list. Its results stay. |

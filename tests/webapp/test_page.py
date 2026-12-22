@@ -4,8 +4,10 @@ import os
 import re
 import threading
 import unittest
+from pathlib import Path
 from unittest import mock
 
+from tests.video.media import ffmpeg, needs_ffmpeg
 from tests.webapp.test_server import PASSWORD, SCRIPTS, WebTest, server
 
 try:
@@ -357,6 +359,42 @@ class RunTest(PageTest):
         shown = self.page.locator("details[open] pre")
         expect(shown).to_contain_text(f"{self.url}api/v1/scripts/find_duplicates/runs")
         expect(shown).to_contain_text('"min_size":2')
+
+    @needs_ffmpeg
+    def test_shows_pictures_videos_and_sound(self):
+        self.sign_in()
+        self.enter()
+        ffmpeg("-f", "lavfi", "-i", "testsrc=s=64x48:d=1:r=5", "-f", "lavfi", "-i", "sine=d=1", "-pix_fmt", "yuv420p",
+               self.dir / "a.mp4")
+        for script, tag, size in (("preview_sheet", "img", "naturalWidth"), ("trim_video", "video", "videoWidth"),
+                                  ("extract_audio", "audio", "duration")):
+            with self.subTest(script):
+                self.open(script)
+                run = self.start(script, **({"inputs": [str(self.dir / "a.mp4")]} if script != "trim_video" else
+                                            {"input": str(self.dir / "a.mp4"), "end": "0:00.5", "exact": True}))
+                self.page.evaluate("place => { location.hash = place; }", f"#/runs/{run['id']}")
+                self.status("Finished")
+                results = self.page.get_by_role("region", name="Results", exact=True)
+                expect(results.locator(tag)).to_have_count(1)
+                self.page.wait_for_function(f"document.querySelector('.results {tag}')?.{size} > 0")
+                with self.page.expect_download() as saving:
+                    results.get_by_role("link", name="Save").click()
+                made = self.runner.find(run["id"]).results.found[0][0]
+                self.assertEqual(saving.value.suggested_filename, made.name)
+                self.assertEqual(Path(str(saving.value.path())).read_bytes(), made.read_bytes())
+
+    def test_a_result_that_can_not_be_shown_can_still_be_saved(self):
+        self.sign_in()
+        self.enter()
+        self.make({"a.csv": "name\nAda\n", "<b>.png" if os.name != "nt" else "b.png": "no picture"})
+        run = self.finish(self.start("convert_table", inputs=[str(self.dir / "a.csv")], to="json"))
+        found = self.runner.find(run["id"]).results.found
+        found += [(path, 10) for path in self.dir.glob("*.png")]
+        self.page.evaluate("place => { location.hash = place; }", f"#/runs/{run['id']}")
+        results = self.page.get_by_role("region", name="Results", exact=True)
+        expect(results.get_by_role("heading")).to_have_text("2 results")
+        expect(results.get_by_role("link", name="Save")).to_have_count(2)
+        expect(results).to_contain_text("This browser can't show this file.")
 
     def test_mistakes_are_explained(self):
         self.enter("tidy_folder")

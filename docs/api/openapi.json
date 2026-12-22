@@ -804,6 +804,100 @@
     }
    }
   },
+  "/runs/{run}/results/{number}": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "show_result",
+    "summary": "Open or download a result",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The number of the result, from `results` of the run. The first one is 0."
+     },
+     {
+      "name": "download",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "Asks a browser to save the file instead of showing it."
+     }
+    ],
+    "description": "Sends the file with its own media type. A `Range` header gets a part of it, with status 206. Read-only access tokens can't use this.",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/octet-stream": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "416": {
+      "description": "The file isn't that long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/runs/{run}/apply": {
    "post": {
     "tags": [
@@ -7936,6 +8030,13 @@
       "type": "boolean",
       "description": "Whether this was a preview with changes that can now be made."
      },
+     "results": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Result"
+      },
+      "description": "The files that it made, once it is over. At most 1,000. Moved and renamed files aren't among them."
+     },
      "output": {
       "type": "string",
       "description": "What the script printed, from the character that was asked for."
@@ -7957,8 +8058,45 @@
      "command",
      "applied_by",
      "can_apply",
+     "results",
      "output",
      "length"
+    ]
+   },
+   "Result": {
+    "type": "object",
+    "description": "A file that a run made.",
+    "properties": {
+     "number": {
+      "type": "integer",
+      "description": "Its number in this run."
+     },
+     "name": {
+      "type": "string",
+      "description": "Its name."
+     },
+     "path": {
+      "type": "string",
+      "description": "Its whole path."
+     },
+     "size": {
+      "type": "integer",
+      "description": "In bytes."
+     },
+     "type": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Its media type if browsers can show it, such as video/mp4. Otherwise null."
+     }
+    },
+    "required": [
+     "number",
+     "name",
+     "path",
+     "size",
+     "type"
     ]
    },
    "Option": {

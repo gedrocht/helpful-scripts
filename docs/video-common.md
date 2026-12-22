@@ -54,6 +54,7 @@ A script that changes only the picture can leave most of this to `redraw`. It ta
 ## Rules that keep files safe
 
 - Write only through `safe_output`. Give it `args.inputs`, not only the current file, because it can only protect the originals it knows about. It then refuses to replace any input of the run, or a result that the same run just made.
+- `safe_output` also tells the web app about the finished file, so that it can show it. It does that only if the web app has set `HELPFUL_RESULTS` to the name of a list.
 - Pass `media.source` to ffmpeg, not the path that was typed. It is absolute, so a name that starts with a dash isn't taken for an option.
 - Call `check_length` at the end. ffmpeg reports success when a damaged input ends early.
 

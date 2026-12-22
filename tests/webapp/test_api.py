@@ -1,12 +1,15 @@
 """Tests for what the API adds for programs: access tokens, live output, counters and its own description."""
 import http.client
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.helpers import ROOT
@@ -179,6 +182,120 @@ class FollowTest(WebTest):
         self.server.doorkeeper.sessions.clear()
         reader.join(10)
         self.assertEqual({kind for kind, _ in answers[0]}, {"status"})
+
+
+class ResultsTest(WebTest):
+    def setUp(self):
+        super().setUp()
+        self.sign_in()
+
+    def convert(self, **options):
+        """Turn a table into JSON, which needs no other programs, and return the finished run."""
+        self.make({"a.csv": "name,age\nAda,36\n"})
+        return self.finish(self.start("convert_table", inputs=[str(self.dir / "a.csv")], to="json", **options))
+
+    def made(self, *names):
+        """Return a run that says it has made these files."""
+        run = self.convert(overwrite=True)
+        self.runner.find(run["id"]).results.found = [(self.dir / name, 1) for name in names]
+        return f"/runs/{run['id']}/results"
+
+    def test_lists_and_sends_what_a_run_made(self):
+        run = self.convert()
+        whole = (self.dir / "a.json").read_text()
+        self.assertEqual(run["results"], [{"number": 0, "name": "a.json", "path": str(self.dir / "a.json"),
+                                           "size": len(whole), "type": None}])
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
+        self.addCleanup(connection.close)
+        connection.request("GET", f"{API}/runs/{run['id']}/results/0", headers={"Cookie": self.cookie})
+        response = connection.getresponse()
+        self.assertEqual((response.status, response.read().decode()), (200, whole))
+        self.assertEqual(response.headers.get_content_type(), "application/octet-stream")
+        self.assertEqual(response.headers["Content-Disposition"], "attachment; filename*=UTF-8''a.json")
+        self.assertFalse(Path(self.runner.find(run["id"]).results.list).exists())
+
+    def test_runs_that_made_nothing(self):
+        self.assertEqual(self.finish(self.start("find_duplicates", folder=str(self.dir)))["results"], [])
+        self.make({"b.csv": ""})
+        self.assertEqual(self.finish(self.start("convert_table", inputs=[str(self.dir / "b.csv")], to="json"))["results"], [])
+
+    def test_only_media_is_shown_and_never_as_a_page(self):
+        names = {"a.png": "image/png", "b.MP4": "video/mp4", "c.html": None, "d.svg": None, "é \"x\".mp3" if os.name != "nt" else
+                 "é x.mp3": "audio/mpeg"}
+        self.make(dict.fromkeys(names, "<script>alert(1)</script>"))
+        place = self.made(*names)
+        for number, (name, kind) in enumerate(names.items()):
+            for query, inline in (("", kind), ("?download=1", None)):
+                with self.subTest(name, query=query):
+                    status, _, headers = self.ask("GET", f"{place}/{number}{query}")
+                    self.assertEqual((status, headers["Content-Type"]), (200, kind or "application/octet-stream"))
+                    self.assertTrue(headers["Content-Disposition"].startswith("inline" if inline else "attachment"))
+                    self.assertIn("sandbox", headers["Content-Security-Policy"])
+                    self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+                    self.assertNotIn('"', headers["Content-Disposition"])
+
+    def test_parts(self):
+        self.make({"a.mp4": "0123456789"})
+        place = self.made("a.mp4") + "/0"
+        for asked, status, text, said in (
+                ("bytes=0-", 200, "0123456789", None), ("bytes=2-4", 206, "234", "bytes 2-4/10"),
+                ("bytes=7-", 206, "789", "bytes 7-9/10"), ("bytes=-3", 206, "789", "bytes 7-9/10"),
+                ("bytes=8-99", 206, "89", "bytes 8-9/10"), ("bytes=-99", 200, "0123456789", None),
+                ("bytes=4-2", 200, "0123456789", None), ("bytes=1-2,4-5", 200, "0123456789", None),
+                ("bytes=-", 200, "0123456789", None), ("lines=1-2", 200, "0123456789", None)):
+            with self.subTest(asked):
+                answer = self.ask("GET", place, Range=asked)
+                self.assertEqual((answer[0], answer[1], answer[2]["Content-Range"]), (status, text, said))
+                self.assertEqual(answer[2]["Content-Length"], str(len(text)))
+        for asked in ("bytes=10-", "bytes=-0"):
+            status, _, headers = self.ask("GET", place, Range=asked)
+            self.assertEqual((status, headers["Content-Range"]), (416, "bytes */10"))
+        (self.dir / "a.mp4").write_bytes(b"")
+        self.assertEqual(self.ask("GET", place, Range="bytes=0-")[:2], (200, ""))
+
+    def test_who_may_open_them(self):
+        self.make({"a.png": "a"})
+        place = self.made("a.png") + "/0"
+        for read_only, status in ((True, 403), (False, 200)):
+            token = self.tokens.add(f"token-{read_only}", read_only=read_only)
+            self.assertEqual(self.ask("GET", place, Cookie="", Authorization=f"Bearer {token}")[0], status)
+        self.assertEqual(self.ask("GET", place, Cookie="")[0], 401)
+
+    def test_only_results_can_be_opened(self):
+        self.make({"a.png": "a", "other.png": "b"})
+        place = self.made("a.png", "gone.png")
+        for number in ("2", "-1", "x", "%30", "0/..", "9" * 20):
+            with self.subTest(number):
+                self.assertEqual(self.ask("GET", f"{place}/{number}")[0], 404)
+        self.assertEqual(self.ask("GET", f"{place}/1")[0], 404)
+
+    def test_what_a_script_says_is_checked(self):
+        results = server.Results(self.runner.folders)
+        self.make({"a.png": "a", ".hidden/b.png": "b"})
+        (self.dir.parent / "outside.png").write_text("c")
+        lines = [self.dir / "a.png", self.dir / "a.png", self.dir.parent / "outside.png", self.dir / ".hidden/b.png", self.dir,
+                 self.dir / "missing.png"]
+        Path(results.list).write_text("".join(json.dumps(str(line)) + "\n" for line in lines) + '5\n[]\n"half', encoding="ascii")
+        results.collect()
+        self.assertEqual([item["name"] for item in results.describe()], ["a.png"])
+        self.assertFalse(Path(results.list).exists())
+
+    def test_a_link_in_its_place_is_refused(self):
+        self.make({"a.png": "a"})
+        (self.dir.parent / "secret.png").write_text("secret")
+        place = self.made("a.png") + "/0"
+        (self.dir / "a.png").unlink()
+        try:
+            (self.dir / "a.png").symlink_to(self.dir.parent / "secret.png")
+        except OSError:
+            self.skipTest("this system doesn't allow links")
+        self.assertEqual(self.ask("GET", place)[0], 403)
+
+    def test_a_script_that_can_not_start_leaves_no_list(self):
+        with mock.patch.object(tempfile, "tempdir", str(self.dir)), \
+                mock.patch.object(server.subprocess, "Popen", side_effect=OSError("no")):
+            self.assertEqual(self.ask("POST", "/scripts/find_duplicates/runs", {"folder": str(self.dir)})[0], 400)
+        self.assertEqual(self.names(), [])
 
 
 class MetricsTest(WebTest):

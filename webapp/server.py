@@ -17,6 +17,7 @@ import socket
 import socketserver
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from codecs import getincrementaldecoder
@@ -24,7 +25,7 @@ from datetime import datetime, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -66,6 +67,7 @@ ROUTES = [(method, re.compile(API + re.sub(r"{(\w+)}", r"(?P<\1>\\w+)", path)), 
     ("GET", "/runs/{run}", "show_run"),
     ("DELETE", "/runs/{run}", "forget_run"),
     ("GET", "/runs/{run}/events", "follow_run"),
+    ("GET", "/runs/{run}/results/{number}", "show_result"),
     ("POST", "/runs/{run}/apply", "apply_run"),
     ("POST", "/runs/{run}/stop", "stop_run"),
     ("POST", "/files", "list_files"),
@@ -75,7 +77,7 @@ WITHOUT_BODY = {"apply_run", "stop_run"}  # these need no JSON
 # The page may load only its own files, and no other site may show it in a frame.
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-                               "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                               "img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
@@ -83,6 +85,16 @@ HEADERS = {
 # Swagger UI sets styles from its code, and has pictures in its style sheet.
 DOCS_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace(
     "style-src 'self'", "style-src 'self' 'unsafe-inline'")}
+# What browsers can show without running anything in it. Everything else is only offered as a download.
+SHOWN = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4", ".opus": "audio/ogg", ".ogg": "audio/ogg", ".flac": "audio/flac", ".wav": "audio/wav",
+}
+# A result comes from a file that anyone could have made, so a browser must never treat it as a page.
+RESULT_HEADERS = {**HEADERS, "Content-Security-Policy": "default-src 'none'; sandbox; frame-ancestors 'none'",
+                  "Cross-Origin-Resource-Policy": "same-origin"}
+MOST_RESULTS = 1000  # files listed for a run
 LONGEST_REQUEST = 1_000_000  # bytes
 LONGEST_OUTPUT = 400_000  # characters of a script's output to keep
 MOST_RUNNING = 4  # scripts at the same time
@@ -322,10 +334,57 @@ def build_arguments(script, values, folders):
     return [*flags, "--", *positional] if positional else flags
 
 
+class Results:
+    """The files that one run has made. The script writes their names into a list, which only it and this know of."""
+
+    def __init__(self, folders):
+        """folders checks every name, because a script can also write where the web app may not read."""
+        self.folders, self.found = folders, []
+        place, self.list = tempfile.mkstemp(prefix="helpful-results-")
+        os.close(place)
+
+    def collect(self):
+        """Read the list once the script is over, and remove it."""
+        try:
+            lines = Path(self.list).read_text(encoding="ascii", errors="replace").splitlines()
+        except OSError:
+            lines = []
+        self.forget_list()
+        for line in dict.fromkeys(lines):
+            try:
+                path = self.folders.check(json.loads(line))
+                if path.is_file() and len(self.found) < MOST_RESULTS:
+                    self.found.append((path, path.stat().st_size))
+            except (ValueError, OSError, Refused):
+                pass  # half a line from a script that was ended, or a file that nobody may see
+
+    def forget_list(self):
+        """Remove the list."""
+        try:
+            os.unlink(self.list)
+        except OSError:
+            pass
+
+    def describe(self):
+        """Return what the API says about each file."""
+        return [{"number": number, "name": path.name, "path": str(path), "size": size,
+                 "type": SHOWN.get(path.suffix.lower())} for number, (path, size) in enumerate(self.found)]
+
+    def open(self, number):
+        """Return (path, open file). Raise Refused if it is gone, or no longer in a folder that may be used."""
+        if not number.isdigit() or len(number) > 6 or int(number) >= len(self.found):
+            raise Refused("This run has no such result.", 404)
+        path = self.found[int(number)][0]
+        # Checked again, because something else can be in its place by now, such as a link.
+        if self.folders.check(str(path)) != path or not path.is_file():
+            raise Refused(f"{path.name} is no longer there.", 404)
+        return path, path.open("rb")
+
+
 class Job:
     """One run of a script."""
 
-    def __init__(self, script, values, arguments, applies=False, ended=lambda job: None):
+    def __init__(self, script, values, arguments, folders, applies=False, ended=lambda job: None):
         """Start the script. Raise Refused if that fails. ended is called with this run when it is over."""
         self.id = secrets.token_hex(8)
         self.script, self.values, self.arguments, self.applies = script, values, arguments, applies
@@ -336,7 +395,9 @@ class Job:
         shown = ["python" if WINDOWS else "python3", str(path.relative_to(ROOT)), *arguments]
         self.command = subprocess.list2cmdline(shown) if WINDOWS else " ".join(map(shlex.quote, shown))
         # Text arrives as soon as it is printed, and as UTF-8 also on Windows.
-        environment = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+        self.results = Results(folders)
+        environment = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8",
+                       "HELPFUL_RESULTS": self.results.list}
         wrapper = [str(HERE / "run_on_windows.py")] if WINDOWS else []
         # A group of its own, so that stopping it also reaches ffmpeg, and not this server.
         group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
@@ -345,6 +406,7 @@ class Job:
                                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, env=environment, **group)
         except (OSError, ValueError) as error:
+            self.results.forget_list()
             # Windows allows about 32,000 characters in a command, and calls this error 206.
             if getattr(error, "winerror", None) == 206 or getattr(error, "errno", None) == errno.E2BIG:
                 raise Refused("These are too many files for one run. Choose fewer, and run it again for the rest.") \
@@ -371,6 +433,7 @@ class Job:
         if self.tail:
             skipped = self.left_out - len(self.tail)
             self.text += (f"\n\n[{skipped:,} characters left out]\n\n" if skipped else "") + self.tail
+        self.results.collect()
         self.code, self.ended = code, time.time()
         self.when_ended(self)
 
@@ -432,7 +495,8 @@ class Job:
         # The status is read first. If the script ends in between, the page asks once more.
         summary, applies, text = self.summary(), self.can_apply, self.text
         return {**summary, "exit_code": self.code, "options": self.values, "command": self.command,
-                "applied_by": self.applied, "can_apply": applies, "output": text[start:], "length": len(text)}
+                "applied_by": self.applied, "can_apply": applies, "results": self.results.describe() if summary["status"] != "running" else [],
+                "output": text[start:], "length": len(text)}
 
 
 def moment(seconds):
@@ -456,7 +520,7 @@ class Runner:
         with self.lock:
             if sum(job.ended is None for job in self.jobs.values()) >= MOST_RUNNING:
                 raise Refused(f"{MOST_RUNNING} scripts are running already. Wait for one to finish, or stop one.", 429)
-            started = Job(*job, **options, ended=self.ended)
+            started = Job(*job, self.folders, **options, ended=self.ended)
             self.jobs[started.id] = started
             finished = [job.id for job in self.jobs.values() if job.ended is not None]
             for old in finished[:max(0, len(finished) - MOST_REMEMBERED)]:
@@ -574,10 +638,11 @@ class Handler(BaseHTTPRequestHandler):
         self.status = code
         super().send_response(code, message)
 
-    def start_answer(self, status, kind, headers=()):
-        """Send everything that comes before the content."""
+    def start_answer(self, status, kind, headers=(), usual=None):
+        """Send everything that comes before the content. usual replaces the headers that every answer has."""
         self.send_response(status)
-        for name, value in [*(DOCS_HEADERS if self.path.partition("?")[0] == "/api/docs" else HEADERS).items(), *headers]:
+        usual = usual or (DOCS_HEADERS if self.path.partition("?")[0] == "/api/docs" else HEADERS)
+        for name, value in [*usual.items(), *headers]:
             self.send_header(name, value)
         self.send_header("X-Request-ID", self.request_id)
         if kind:
@@ -620,7 +685,7 @@ class Handler(BaseHTTPRequestHandler):
             name, parts, allowed = self.find_route(path)
             data = self.read_request(not name or name in WITHOUT_BODY) if self.command != "GET" else {}
             if name not in WITHOUT_SIGNING_IN:
-                self.need_access()
+                self.need_access(name)
             if allowed and not name:
                 self.extra.append(("Allow", ", ".join(allowed)))
                 raise Refused(f"This address doesn't know {self.command}, only {' and '.join(allowed)}.", 405)
@@ -673,7 +738,7 @@ class Handler(BaseHTTPRequestHandler):
         except (KeyError, CookieError):
             return ""
 
-    def need_access(self):
+    def need_access(self, name=""):
         """Raise Refused unless this browser is signed in, or the program has a token that allows this."""
         kind, _, token = self.headers.get("Authorization", "").partition(" ")
         if kind.lower() == "bearer":
@@ -690,6 +755,9 @@ class Handler(BaseHTTPRequestHandler):
         # Listing a folder only looks at it. It isn't a GET, because addresses end up in logs and histories.
         if self.read_only and self.command != "GET" and self.path.partition("?")[0] != f"{API}/files":
             raise Refused("This access token can only read.", 403)
+        # Such a token is for watching the web app, and that needs nobody's pictures.
+        if self.read_only and name == "show_result":
+            raise Refused("This access token can't open results.", 403)
 
     def set_cookie(self, value, seconds):
         """Add a header with the session cookie. Scripts on a page can't read it, and other sites can't use it."""
@@ -815,6 +883,33 @@ class Handler(BaseHTTPRequestHandler):
         self.server.runner.forget(run)
         return 204, None
 
+    def show_result(self, _data, run, number):
+        """Send a file that a run made, or the part of it that was asked for, which players need to jump around."""
+        path, file = self.server.runner.find(run).results.open(number)
+        with file:
+            size = os.fstat(file.fileno()).st_size
+            first, last = part_of(self.headers.get("Range", ""), size)
+            kind = SHOWN.get(path.suffix.lower())
+            way = "inline" if kind and parse_qs(self.query).get("download") != ["1"] else "attachment"
+            headers = [("Accept-Ranges", "bytes"), ("Content-Length", str(last - first + 1)),
+                       ("Content-Disposition", f"{way}; filename*=UTF-8''{quote(path.name, safe='', errors='replace')}")]
+            if first > last and size:
+                self.extra.append(("Content-Range", f"bytes */{size}"))
+                raise Refused("The file isn't that long.", 416)
+            partial = last - first + 1 < size
+            if partial:
+                headers.append(("Content-Range", f"bytes {first}-{last}/{size}"))
+            self.start_answer(206 if partial else 200, kind or "application/octet-stream", headers, RESULT_HEADERS)
+            self.end_headers()
+            file.seek(first)
+            left = last - first + 1
+            while left > 0:
+                data = file.read(min(left, 262_144))
+                if not data:
+                    break  # it became shorter in the meantime
+                self.wfile.write(data)
+                left -= len(data)
+
     def follow_run(self, _data, run):
         """Send the output of a run while it is printed, as server-sent events."""
         job, place = self.server.runner.find(run), self.start_from()
@@ -850,6 +945,24 @@ class Handler(BaseHTTPRequestHandler):
         """Send one server-sent event. A browser that loses the connection repeats the last place that it got."""
         number = f"id: {place}\n" if place is not None else ""
         self.wfile.write(f"event: {kind}\n{number}data: {json.dumps(data)}\n\n".encode())
+
+
+def part_of(header, size):
+    """Return the first and the last byte that a Range header asks for. Without a usable one, that is everything.
+
+    The first is after the last if the file isn't that long.
+    """
+    match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header.strip())
+    if not match or not any(match.groups()):
+        return 0, size - 1
+    start, end = match.groups()
+    if not start:  # the last so many bytes
+        return (max(0, size - int(end)), size - 1) if int(end) else (size, size - 1)
+    if end and int(end) < int(start):
+        return 0, size - 1
+    if int(start) >= size:
+        return size, size - 1
+    return int(start), min(int(end), size - 1) if end else size - 1
 
 
 def whole_number(text):
