@@ -27,6 +27,11 @@ class ConvertTableTest(ScriptTest):
         self.convert("a.json", "-o", "b.csv", "--separator", "semicolon", "--excel")
         self.assertEqual(self.read("b.csv"), '\ufeffa;b\n1.5;true\n;"[1, ""\u00e9""]"\n;?\n')
 
+    def test_only_tables_for_excel_are_marked(self):
+        self.make({"a.csv": "x\n1\n"})
+        self.convert("a.csv", "--to", "json", "--excel")
+        self.assertEqual(self.read("a.json"), '[\n  {"x": "1"}\n]\n')
+
     def test_markdown(self):
         self.make({"a.tsv": "a\tb\nx|y\t\"1\n2\"\n"})
         self.convert("a.tsv", "--to", "md")

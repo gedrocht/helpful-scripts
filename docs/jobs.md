@@ -24,7 +24,7 @@ helpful job check nightly
 helpful job run nightly
 ```
 
-`check` runs nothing. It looks at the name and the options of every script, and at whether the files and folders are there. If a script needs a file that an earlier line makes, `check` calls that wrong, but the job can still work.
+`check` runs nothing. It looks at the name and the options of every script, and at whether the files and folders are there. If a script needs a file that an earlier line makes, `check` calls that wrong, but the job can still work. Some scripts look at the size of a number only when they start, so `check` can miss a wrong one.
 
 If `helpful` isn't [installed](command.md#use-it-from-any-folder), type `python3 helpful.py` in its place.
 
@@ -74,5 +74,5 @@ To delete a job, delete its file.
 - Every line is read before the first script starts. A misspelled script name stops the job before it does anything.
 - A job that is still running can't be started a second time.
 - Ctrl+C stops the job and the script that is running, which removes its unfinished files. On Windows, ending the job in another way can leave a file whose name starts with `.partial-`.
-- If the job itself is ended by force, with `kill -9` or in the Task Manager, the script that was running carries on alone. Wait for it or end it too before you start the job again.
+- If the job itself is ended by force, with `kill -9` or in the Task Manager, the script that was running carries on alone. On Linux and Mac, the job can't start again until that script has ended. On Windows it can, so end the script too.
 - The log is `~/.config/helpful-scripts/logs/nightly.log`. Only you can read it. After 5 MB it starts again, and the full one is kept as `nightly.old.log`.

@@ -24,8 +24,9 @@ In a country that writes 1,5 for one and a half, Excel expects `--separator semi
 ## Good to know
 
 - The first row of a CSV file has to hold the names of the columns. Empty names become `column 3`, and a name that is used twice gets a number.
-- `--numbers` leaves a whole column as text if one value in it isn't a plain number. Codes such as `007` and numbers of more than 15 digits aren't, because they would change. Empty values become `null` in a column of numbers.
+- `--numbers` leaves a whole column as text if one value in it isn't a plain number. Codes such as `007` and numbers of more than 15 digits aren't, because they would change. Zeros at the end of a fraction aren't kept, so leave the option off for version numbers such as `3.10`. Empty values become `null` in a column of numbers.
 - JSON has to be a list of objects, or an object with one such list in it. A value that is itself a list or an object is written into the CSV cell as JSON.
 - Results are always UTF-8. A file that isn't is read as text from an older Windows program, with a note.
 - Excel files (`.xlsx`) can't be read. Save them as CSV first.
-- The whole table has to fit in memory, which takes several times the size of the file.
+- The whole table has to fit in memory, which takes about 20 times the size of the file: 1 GB for a file of 50 MB.
+- JSON numbers with more than about 16 digits after the point are rounded.

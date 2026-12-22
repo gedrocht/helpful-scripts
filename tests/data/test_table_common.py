@@ -18,6 +18,12 @@ class CsvTest(unittest.TestCase):
         self.assertEqual(parse_csv("name\nAnn; Bob\n").columns, ["name"])
         self.assertEqual(parse_csv("price;note\n1,5;a\n2,5;b\n").columns, ["price", "note"])
 
+    def test_the_line_that_excel_adds(self):
+        for first in ("sep=;\r\n", '"sep=;"\n', "SEP=;\n"):
+            table = parse_csv(first + "name;price\nann;1,5\n")
+            self.assertEqual((table.columns, table.rows, table.separator), (["name", "price"], [["ann", "1,5"]], ";"))
+        self.assertEqual(parse_csv("sep=x,b\n1,2\n").columns, ["sep=x", "b"])
+
     def test_uneven_rows_keep_every_value(self):
         table = parse_csv("a,b\n1\n\n1,2,3\n")
         self.assertEqual((table.columns, table.rows), (["a", "b", "column 3"], [["1", "", ""], ["1", "2", "3"]]))

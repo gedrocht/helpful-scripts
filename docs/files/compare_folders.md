@@ -28,4 +28,5 @@ The exit code is 0 if the folders are the same, and 1 if anything differs or can
 - A file that was renamed or moved shows up twice: once as only in the first folder, and once as only in the second.
 - Dates and permissions aren't compared.
 - Links are compared by where they lead. They aren't followed.
+- Two empty folders are the same. In a job, that can also mean that neither disk is connected.
 - Empty folders and hidden files count too.

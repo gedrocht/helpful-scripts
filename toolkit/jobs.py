@@ -57,14 +57,15 @@ class Step:
         self.may_fail = words[0] == "try"
         if self.may_fail:
             del words[0]
+        if words and words[0] == "helpful":
+            del words[0]  # copied from a terminal
         if not words:
-            raise catalog.Problem(f'line {number}: write a script after "try"')
+            raise catalog.Problem(f"line {number}: write the name of a script here")
         try:
             self.script = catalog.find(words[0])
         except catalog.Problem as problem:
             raise catalog.Problem(f"line {number}: {problem}") from None
         self.words = words[1:]
-        self.only_previews = self.script.previews and "--apply" not in self.words
 
     def arguments(self):
         """Return the words as the script gets them. Raise Problem if a * or ? matches no file."""
@@ -147,7 +148,12 @@ def show_all(_args):
         say('There are no jobs yet. Make one with "helpful job new NAME".')
     for path in paths:
         say(f"{path.stem}  ({path})")
-        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        try:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")
+        except OSError as error:
+            say(f"  can't be read: {error.strerror}")
+            continue
+        for line in text.splitlines():
             if line.strip() and not line.strip().startswith("#"):
                 say(f"  {line.strip()}")
 
@@ -164,22 +170,56 @@ def create(args):
     say(f"Made {path}\nAdd your scripts to it with a text editor. Then look for mistakes: helpful job check {args.name}")
 
 
-def mistake(step):
-    """Return what is wrong with the options of a step, or None. The script doesn't run."""
-    sys.path.insert(0, str(catalog.ROOT / "webapp"))
+def understand(step, arguments):
+    """Return (parser, values) as the script itself would read its arguments. It doesn't run.
+
+    Raise Problem if they are wrong. values is None if the script would only show its help.
+    """
+    if str(catalog.ROOT / "webapp") not in sys.path:
+        sys.path.insert(0, str(catalog.ROOT / "webapp"))
     from describe import find_parser
 
     messages = io.StringIO()
     try:
-        arguments = step.arguments()
         with contextlib.redirect_stderr(messages), contextlib.redirect_stdout(io.StringIO()):
-            find_parser(step.script.path).parse_args(arguments)
-    except catalog.Problem as problem:
-        return str(problem)
+            parser = find_parser(step.script.path)
+            return parser, parser.parse_args(arguments)
     except SystemExit as end:
         if end.code:
-            return messages.getvalue().strip().rpartition("error: ")[2]
+            raise catalog.Problem(messages.getvalue().strip().rpartition("error: ")[2] or end.code) from None
+        return None, None
+
+
+def only_previews(step, values):
+    """Tell whether a step changes nothing because --apply is missing."""
+    # Not by looking for the text "--apply", because "--app" and one in quotes work too.
+    return step.script.previews and values is not None and not values.apply
+
+
+def missing(parser, values):
+    """Return which file or folder that a script reads isn't there, or None."""
+    from describe import kind_of
+
+    for action in parser._actions if values else ():
+        kind, given = kind_of(action), getattr(values, action.dest, None)
+        for path in given if isinstance(given, list) else [given]:
+            if path is None:
+                continue
+            # Not path.exists(), which raises an error for some files in locked folders.
+            if kind in ("file", "any") and not os.path.exists(path):
+                return f"file not found: {path}"
+            if kind == "new_folder" and action.nargs == "?" and not os.path.isdir(path):
+                return f"not a folder: {path}"
     return None
+
+
+def mistake(step):
+    """Return (what is wrong with a step or None, whether it only shows a preview). The script doesn't run."""
+    try:
+        parser, values = understand(step, step.arguments())
+        return missing(parser, values), only_previews(step, values)
+    except catalog.Problem as problem:
+        return str(problem), False
 
 
 def check(args):
@@ -188,11 +228,11 @@ def check(args):
     os.chdir(str(Path.home()))
     wrong = 0
     for step in steps:
-        problem = mistake(step)
+        problem, preview = mistake(step)
         if problem:
             wrong += 1
             say(f"line {step.number}: {step.line}\n  WRONG: {problem}")
-        elif step.only_previews:
+        elif preview:
             say(f"line {step.number}: {step.line}\n  Note: this only shows a preview. Add --apply to make the changes.")
         else:
             say(f"line {step.number}: {step.line}\n  OK")
@@ -203,7 +243,7 @@ def check(args):
 
 @contextlib.contextmanager
 def only_one(name):
-    """Refuse to run a job that is still running. The system frees the lock if the job is killed."""
+    """Refuse to run a job that is still running. Yields the lock, which the system frees once nobody holds it."""
     with open(LOGS / f"{name}.lock", "a") as file:
         try:
             if fcntl:
@@ -212,7 +252,7 @@ def only_one(name):
                 msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
         except (BlockingIOError, PermissionError):
             raise catalog.Problem(f"the job {name} is still running") from None
-        yield
+        yield file
 
 
 class Log:
@@ -257,25 +297,31 @@ class Log:
 def stop(process, log):
     """End a script, and give it time to remove its unfinished files."""
     # After Ctrl+C, the script got that too and is cleaning up already. After a kill, only this program knows.
-    for seconds, action in ((2, process.terminate), (WAIT_SECONDS, process.kill), (None, None)):
+    for seconds, action in ((2, process.terminate), (WAIT_SECONDS, process.kill), (None, process.kill)):
         try:
             log.write(process.communicate(timeout=seconds)[0])
             return
-        except subprocess.TimeoutExpired:
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):  # being told twice means hurry, not leave it running
             action()
 
 
-def run_step(step, log):
+def run_step(step, log, lock):
     """Run one step, and return its exit code."""
     try:
         arguments = step.arguments()
     except catalog.Problem as problem:
         log.line(f"Error: {problem}")
         return 1
+    try:
+        preview = step.script.previews and only_previews(step, understand(step, arguments)[1])
+    except catalog.Problem:
+        preview = False  # the script explains by itself what is wrong
     # Text arrives as soon as it is printed, and as UTF-8 also on Windows.
     environment = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    # The script holds the lock too. If the job is killed, it can't start again beside a script that is still running.
+    shared = {} if os.name == "nt" else {"pass_fds": (lock.fileno(),)}
     process = subprocess.Popen([sys.executable, str(step.script.path), *arguments], env=environment,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **shared)
     try:
         while True:
             data = process.stdout.read1(65536)
@@ -287,7 +333,7 @@ def run_step(step, log):
         stop(process, log)
         raise
     process.stdout.close()
-    if step.only_previews and code == 0:
+    if preview and code == 0:
         log.line("Note: this step only showed a preview. Add --apply to its line to make the changes.")
     return code
 
@@ -297,7 +343,7 @@ def run_job(args):
     steps = read(args.name)  # all of it first, so that a typing mistake can't stop the job halfway
     private_folder(LOGS)
     os.chdir(str(Path.home()))  # cron starts there as well, so a job always means the same files
-    with only_one(args.name):
+    with only_one(args.name) as lock:
         log = Log(LOGS / f"{args.name}.log", args.quiet)
         failed, ended = [], False
         try:
@@ -305,7 +351,7 @@ def run_job(args):
             for index, step in enumerate(steps, 1):
                 log.line(f"--- {index} of {len(steps)}: {step.line}")
                 began = time.monotonic()
-                code = run_step(step, log)
+                code = run_step(step, log, lock)
                 log.line(f"--- {'done' if code == 0 else f'FAILED with code {code}'}, "
                          f"{time.monotonic() - began:.0f} s")
                 if code:

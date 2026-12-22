@@ -3,8 +3,9 @@
 import argparse
 import json
 import os
+import stat
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from files_common import folder_argument, run, say
 from find_duplicates import file_hash
@@ -49,7 +50,7 @@ def find_files(folder, failed):
         for name in sorted(names):
             path = Path(root, name)
             inside = path.relative_to(folder).as_posix()
-            if inside != LIST and not inside.startswith(f"{LIST}.partial-") and not path.is_symlink():
+            if inside != LIST and not inside.startswith(f"{LIST}.partial-") and not os.path.islink(path):
                 yield inside
 
 
@@ -69,11 +70,14 @@ def compare(folder, old, failed):
         path = folder / inside
         known = old.get(inside)
         try:
-            if not path.is_file():
+            # Not is_file, which either stops the check or says no for a file in a folder that can't be entered.
+            if not stat.S_ISREG(path.stat().st_mode):
                 continue  # a special file, such as a socket
             before = state(path)
             digest = file_hash(path)
             busy = state(path) != before
+        except FileNotFoundError:
+            continue  # deleted in the meantime
         except OSError as err:
             failed(inside, err)
             continue
@@ -97,6 +101,9 @@ def verify(args):
     """Check a folder and update its list. Exit with 1 if a file is damaged, missing or can't be read."""
     target = args.folder / LIST
     old = read_list(target)
+    # Now, because reading every file can take hours, and all of that is lost if the list can't be saved.
+    write_list(target.with_name(f"{LIST}.partial-test"), {})
+    target.with_name(f"{LIST}.partial-test").unlink()
     unreadable = []
 
     def failed(inside, err):
@@ -107,10 +114,11 @@ def verify(args):
     if not files and not old:
         sys.exit(f"Error: there are no files to check in {args.folder}. Is the disk mounted?" if not unreadable else 1)
     # What is inside a locked folder isn't missing, only out of sight.
-    hidden = [inside for inside in (old or {}) if inside not in files and any(
-        inside == path or path == "." or inside.startswith(f"{path}/") for path in unreadable)]
+    locked = set(unreadable)
+    hidden = [inside for inside in (old or {}) if inside not in files
+              and (inside in locked or any(str(parent) in locked for parent in PurePosixPath(inside).parents))]
     files.update((inside, old[inside]) for inside in hidden)
-    missing = [inside for inside in (old or {}) if inside not in files and not (args.folder / inside).is_symlink()]
+    missing = [inside for inside in (old or {}) if inside not in files and not os.path.islink(args.folder / inside)]
 
     for inside in groups["changed"]:
         say(f"changed  {inside}")

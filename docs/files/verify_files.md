@@ -43,6 +43,8 @@ Damaged and missing files are reported every time until you put them back or add
 - It reads every file completely, so it takes a while. Once a month is enough for most folders. [A job](../jobs.md) can do that.
 - The list is a hidden file in the folder itself, `.file-checks.json`, so it moves along with the folder and is part of its backups. Nothing else is written.
 - Without the list, the next run starts from nothing and calls everything fine. If it says "noted" when you expected a check, the list is gone.
-- Links aren't followed or checked.
+- **Copy the folder with its dates**, such as with `cp -a` or `rsync -a`. After a plain `cp -r` every file has a new date, so a file that was damaged while copying counts as changed, and its damaged contents go into the list. To check a fresh copy, use [compare_folders](compare_folders.md).
+- It needs to write in the folder. On a read-only disk it stops right away.
+- Links aren't followed or checked. A file that was replaced by a link is dropped from the list without a message.
 - A folder that can't be opened is reported, and the files in it don't count as missing.
 - If it is stopped, the old list stays as it was.

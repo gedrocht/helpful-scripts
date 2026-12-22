@@ -109,6 +109,9 @@ def unique(names):
 
 def parse_csv(text, separator=None):
     """Return the Table in a CSV text. The first row holds the column names, and blank lines are skipped."""
+    # Excel can begin a file with a line such as "sep=;", which says what is between the columns.
+    if marked := re.match(r'"?sep=([^\r\n"])"?\r?\n', text, re.I):
+        separator, text = separator or marked[1], text[marked.end():]
     # strict, because a quote that is never closed would otherwise swallow the rest of the file.
     separator = separator or guess_separator(text)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
@@ -173,7 +176,10 @@ def read_table(path, separator=None):
 
 
 def write_table(table, path, kind, separator=",", mark=False):
-    """Save a table as kind, which is an extension such as ".csv". mark adds the sign that makes Excel see UTF-8."""
+    """Save a table as kind, which is an extension such as ".csv". mark adds the sign that makes Excel see UTF-8.
+
+    Only CSV and TSV get that mark, because many programs refuse JSON that has it.
+    """
     if kind == ".md":
         rows = [[re.sub(r"\r\n?|\n", "<br>", as_text(value)).replace("|", "\\|") for value in row]
                 for row in [table.columns, *table.rows]]
@@ -194,5 +200,5 @@ def write_table(table, path, kind, separator=",", mark=False):
         elif not lines:
             raise VideoError("there are no rows to save")
     # JSON can contain halves of characters, which no file can hold.
-    with open(path, "w", encoding="utf-8-sig" if mark else "utf-8", errors="replace", newline="") as file:
+    with open(path, "w", encoding="utf-8-sig" if mark and kind in (".csv", ".tsv") else "utf-8", errors="replace", newline="") as file:
         file.write("\n".join(lines) + "\n")

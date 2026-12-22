@@ -114,6 +114,10 @@ def make_parser():
 def main():
     parser, commands = make_parser()
     words = sys.argv[1:]
+    if words and words[0].lower() == "help":
+        words = [*words[1:2], "--help"]  # many commands work this way, so people try it
+    elif words and words[0].lower() in commands:
+        words[0] = words[0].lower()
     try:
         if words and words[0] == "web":
             catalog.start(ROOT / "webapp" / "server.py", words[1:])
@@ -121,7 +125,7 @@ def main():
             # A script gets the rest exactly as it was typed, because it has its own options.
             catalog.start(catalog.find(words[0]).path, words[1:])
         else:
-            args = parser.parse_args()
+            args = parser.parse_args(words)
             run(lambda: args.action(args))
     except catalog.Problem as problem:
         sys.exit(f"Error: {problem}")

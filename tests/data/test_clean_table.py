@@ -42,6 +42,11 @@ class CleanTableTest(ScriptTest):
         self.assertEqual((self.dir / "b-clean.json").read_text(),
                          '[\n  {"a": 1, "b": "x"},\n  {"a": null, "b": false}\n]\n')
 
+    def test_json_values_of_another_kind_arent_repeats(self):
+        self.make({"b.json": '[{"a": 1}, {"a": "1"}, {"a": 1}, {"a": true}, {"a": "true"}]'})
+        self.assertIn("(4 rows kept", self.run_script("clean_table.py", "b.json"))
+        self.assertIn("(4 rows kept", self.run_script("clean_table.py", "b.json", "--unique", "a", "--overwrite"))
+
     def test_mistakes_are_explained(self):
         self.make({"a.csv": "a,b,B\n1,2,3\n"})
         for args, message in ((["--sort", "c"], "The columns are: a, b, B"), (["--sort", ""], "no column"),

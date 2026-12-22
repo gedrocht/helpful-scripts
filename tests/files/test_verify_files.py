@@ -83,6 +83,17 @@ class VerifyFilesTest(ScriptTest):
         self.assertIn("1 good, 0 new, 0 changed, 0 damaged, 0 missing", self.verify())
 
     @needs_locks
+    @unittest.skipUnless(os.name == "posix", "needs Unix permissions")
+    def test_a_folder_that_can_only_be_listed(self):
+        self.make({"f/a": "1", "f/s/b": "2"})
+        self.verify()
+        (self.dir / "f/s").chmod(0o444)
+        self.addCleanup((self.dir / "f/s").chmod, 0o755)
+        text = self.verify(ok=False)
+        self.assertIn("can't read s/b", text)
+        self.assertIn(" 0 missing.", text)
+
+    @needs_locks
     def test_locked_isnt_missing(self):
         self.make({"f/a": "1", "f/s/b": "2", "f/c": "3"})
         self.verify()
@@ -93,6 +104,14 @@ class VerifyFilesTest(ScriptTest):
         for unlock in unlocks:
             unlock()
         self.assertIn("3 good", self.verify())
+
+    def test_a_list_that_cant_be_saved_stops_it_before_the_work(self):
+        self.make({"f/a": "1"})
+        args = mock.Mock(folder=self.dir / "f", accept=False)
+        with mock.patch.object(verify_files, "write_list", side_effect=PermissionError), \
+                mock.patch.object(verify_files, "compare") as compare, self.assertRaises(PermissionError):
+            verify_files.verify(args)
+        compare.assert_not_called()
 
     @unittest.skipUnless(os.name == "posix", "needs Unix permissions")
     def test_only_the_owner_can_read_the_list(self):

@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -75,6 +76,21 @@ class RunTest(JobTest):
         self.assertNotIn("preview", self.helpful("job", "run", "n"))
         self.assertFalse((self.home / "x/a.txt").exists())
 
+    def test_changes_are_never_called_a_preview(self):
+        for option in ("--app", '"--apply"'):  # the scripts take these for --apply
+            with self.subTest(option):
+                self.make({"home/f/a.txt": "1"})
+                self.job(f"bulk_rename f a b {option}\n")
+                self.assertNotIn("preview", self.helpful("job", "check", "n"))
+                self.assertNotIn("preview", self.helpful("job", "run", "n"))
+                self.assertTrue((self.home / "f" / "b.txt").exists())
+                (self.home / "f" / "b.txt").unlink()
+
+    def test_apply_as_a_name_is_still_a_preview(self):
+        self.make({"home/f/a.txt": "1"})
+        self.job("bulk_rename f -- --apply b\nbulk_rename -- f --apply b\n")
+        self.assertEqual(self.helpful("job", "check", "n").count("only shows a preview"), 2)
+
     def test_nothing_matches(self):
         self.job("summarize_table *.csv\n")
         self.assertIn("no file matches *.csv", self.helpful("job", "run", "n", ok=False))
@@ -115,7 +131,8 @@ from pathlib import Path
 from files_common import run
 from toolkit import jobs
 slow = Path({str(self.dir)!r}, "slow.py")
-slow.write_text('''import signal, sys, time
+slow.write_text('''import os, signal, sys, time
+open("{self.dir}/slow.pid", "w").write(str(os.getpid()))
 def end(*_):
     print("cleaned up")
     sys.exit(1)
@@ -134,6 +151,35 @@ run(lambda: jobs.run_job(args))
 """)
         return subprocess.Popen([sys.executable, str(script)], env=self.environment, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.PIPE, preexec_fn=start_listening)
+
+    @needs_signals
+    def test_a_job_that_was_ended_by_force_cant_run_beside_its_script(self):
+        """The script carries on after kill -9, so the job counts as running until the script ends too."""
+        def started():
+            with contextlib.suppress(OSError):
+                return "started\n" in self.log()
+
+        signal_when(self.start(), started, signal.SIGKILL)
+        self.assertIn("still running", self.helpful("job", "run", "n", ok=False))
+        script = int((self.dir / "slow.pid").read_text())
+        os.kill(script, signal.SIGKILL)
+        self.job("find_duplicates .\n")
+        deadline = time.monotonic() + 10
+        with mock.patch.object(jobs, "LOGS", self.folder / "logs"):
+            while time.monotonic() < deadline:
+                with contextlib.suppress(catalog.Problem), jobs.only_one("n"):
+                    return
+        self.fail("the lock is still held")
+
+    def test_being_told_twice_doesnt_leave_the_script_running(self):
+        process, log = mock.Mock(), mock.Mock()
+        process.communicate.side_effect = [KeyboardInterrupt, (b"cleaned up", None)]
+        try:
+            jobs.stop(process, log)
+        except KeyboardInterrupt:  # which would end all the tests
+            self.fail("the script was left running")
+        process.terminate.assert_called_once_with()
+        log.write.assert_called_once_with(b"cleaned up")
 
     @needs_signals
     def test_a_killed_job_stops_its_script(self):
@@ -168,6 +214,8 @@ class LineTest(test_command.CommandTest):
         self.assertEqual(self.expand("*.x"), [os.path.join(".", "-b.x"), "a 1.x", "a2.x"])
         self.assertEqual(self.expand("a?.x '*.x'"), ["a2.x", "*.x"])
         self.assertEqual(self.expand('"a "*'), ["a 1.x"])
+        self.make({"[q]1": "", "q1": ""})
+        self.assertEqual(self.expand('"[q]"*'), ["[q]1"])  # inside quotes, brackets are only brackets
         self.assertEqual([os.path.basename(name) for name in self.expand("[c]/* ~/*.x")], ["d.x", "e.x"])
 
     def test_names_and_times(self):
@@ -194,6 +242,22 @@ class ManageTest(JobTest):
         self.assertIn("find_duplicates .\n  OK\n", text)
         self.assertIn("only shows a preview", text)
         self.assertFalse((self.folder / "logs").exists())
+
+    def test_check_finds_what_is_missing(self):
+        for line in ("find_space nowhere", "convert_table none.csv --to json", "check_videos none", "trim_video none.mp4"):
+            with self.subTest(line):
+                self.job(line)
+                self.assertRegex(self.helpful("job", "check", "n", ok=False), "WRONG: (not a folder|file not found): no")
+        self.make({"home/a.csv": "a\n1\n"})
+        self.job("convert_table a.csv --to json\nfind_space .\nhelpful find_space\n")
+        self.assertIn("All 3 step(s) can run", self.helpful("job", "check", "n"))
+
+    def test_one_bad_job_does_not_hide_the_others(self):
+        self.job("find_space\n", "z")
+        (self.folder / "jobs" / "a.txt").mkdir()
+        text = self.helpful("job")
+        self.assertIn("can't be read", text)
+        self.assertIn("find_space", text)
 
     def test_check_finds_wrong_options(self):
         self.job("find_duplicates .\nfind_duplicates missing\nclean_table a.csv --sorted x\nsummarize_table *.csv\n"

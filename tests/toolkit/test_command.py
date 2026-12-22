@@ -85,6 +85,11 @@ class StartTest(CommandTest):
         self.helpful("summarize_table", "missing", code=1, ok=False)
         self.assertIn("--folder PATH", self.helpful("web", "--help"))
 
+    def test_help_can_come_first(self):
+        self.assertEqual(self.helpful("help"), self.helpful("--help"))
+        self.assertEqual(self.helpful("HELP", "tidy_folder"), self.helpful("tidy_folder", "--help"))
+        self.assertEqual(self.helpful("List"), self.helpful("list"))
+
     def test_mistakes_are_explained(self):
         self.assertIn("Did you mean tidy_folder?", self.helpful("tidyfolder", ok=False))
         self.helpful("--nonsense", ok=False)

@@ -34,7 +34,7 @@ On Windows, `helpful install` changes nothing. It tells you which folder to add 
 | `helpful list video` | Lists the scripts in one category |
 | `helpful find WORD` | Finds scripts by what they do. With several words, it looks for scripts that have to do with all of them. |
 | `helpful NAME ...` | Runs a script, with everything after its name |
-| `helpful NAME --help` | Shows the options of a script |
+| `helpful NAME --help` | Shows the options of a script. `helpful help NAME` does the same. |
 | `helpful docs NAME` | Shows the page about a script in the terminal |
 | `helpful job` | Lists your jobs. See [Jobs](jobs.md) for making and running them. |
 | `helpful web ...` | Starts [the web app](web-app.md), such as `helpful web --folder ~/Videos` |

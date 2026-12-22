@@ -22,8 +22,10 @@ def without_repeats(rows, position=None):
     """
     seen, kept = set(), []
     for row in rows:
-        key = tuple(map(as_text, row)) if position is None else as_text(row[position])
-        if key == "" or key not in seen:
+        # In JSON, 1 and "1" aren't the same. An empty text and a missing value are, because in CSV nothing tells them apart.
+        key = [(as_text(value), bool(value) and isinstance(value, str)) for value in row]
+        key = tuple(key) if position is None else key[position]
+        if key == ("", False) or key not in seen:
             seen.add(key)
             kept.append(row)
     return kept
