@@ -318,6 +318,7 @@ class RunTest(PageTest):
         self.make({"a.txt": "1"})
         self.enter("bulk_rename")
         self.preview(folder=str(self.dir), find="a", replace="b")
+        expect(self.button("Apply these changes")).to_be_visible()  # or the preview itself would be refused
         with mock.patch.object(server, "MOST_RUNNING", 0):
             self.button("Apply these changes").click()
             expect(self.page.get_by_text("running already")).to_be_visible()
