@@ -54,3 +54,9 @@ def find_pauses(media, level, shortest):
     if start is not None:
         pauses.append((start, math.inf))
     return pauses
+
+
+def as_stereo(stream):
+    """Return a filter that makes a stream stereo, and keeps mono sound as loud as it is."""
+    # ffmpeg itself makes mono 3 dB softer when it puts it on two channels.
+    return "pan=stereo|c0=c0|c1=c0" if stream.get("channels") == 1 else "aformat=channel_layouts=stereo"

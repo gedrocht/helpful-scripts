@@ -29,7 +29,7 @@ def ffmpeg_version():
 
 def how_to_get(package):
     """Return how to install an Ubuntu package, or what to look for on other systems."""
-    return f"sudo apt install {package}" if shutil.which("apt") else f"install {package.replace('python3-pil', 'Pillow')}"
+    return f"sudo apt install {package}" if shutil.which("apt") else f"install {package.replace('python3-pil', 'Pillow').replace('python3-numpy', 'NumPy')}"
 
 
 def doctor(_args):
@@ -46,7 +46,11 @@ def doctor(_args):
         say("OK       Pillow")
     else:
         missing += 1
-        say(f"MISSING  Pillow, for shrink_images: {how_to_get('python3-pil')}")
+        say(f"MISSING  Pillow, for most image scripts: {how_to_get('python3-pil')}")
+    if importlib.util.find_spec("numpy"):
+        say("OK       NumPy")
+    else:
+        say(f"optional NumPy, only for carve_images: {how_to_get('python3-numpy')}")
     if shutil.which("gifsicle"):
         say("OK       gifsicle")
     else:

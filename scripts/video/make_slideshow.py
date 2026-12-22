@@ -8,30 +8,12 @@ from pathlib import Path
 # Photos say in hidden details which way up they are.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "images"))
 
-from image_common import ORIENTATION, DamagedImage, find_exif, read_tags, without_turn
+from image_common import upright
 from video_common import (Media, VideoError, add_output_arguments, audio_codec, check_length, choose_output, ffmpeg,
                           h264, note, number, plain_copy, report, require_type, run, safe_output)
 
 SIZES = {"720p": (1280, 720), "1080p": (1920, 1080), "4k": (3840, 2160)}
-TURNS = {2: "hflip", 3: "hflip,vflip", 4: "vflip", 5: "transpose=0", 6: "transpose=1", 7: "transpose=3", 8: "transpose=2"}
 FPS = 30
-
-
-def upright(path):
-    """Return the filter that turns a photo the right way up, with a comma after it, or nothing.
-
-    path is a copy. It no longer says that it has to be turned afterwards, because newer versions of ffmpeg would do that
-    too, and ffmpeg 9 even passes it on to the video.
-    """
-    data = path.read_bytes()
-    try:
-        turn = TURNS.get(read_tags(find_exif(data)).get(ORIENTATION))
-    except DamagedImage:
-        turn = None  # ffmpeg decides whether it can be shown
-    if not turn:
-        return ""
-    path.write_bytes(without_turn(data))
-    return f"{turn},"
 
 
 def slide(path, target, args, folder, width, height):

@@ -54,6 +54,53 @@
    "description": "Start one of these",
    "item": [
     {
+     "name": "Change how recordings, music and videos sound, with effects such as echo, robot, telephone and nightcore",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Change how recordings, music and videos sound, with effects such as echo, robot, telephone and nightcore.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/audio_effects/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "audio_effects",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"effect\": \"echo\",\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
      "name": "Reduce background noise, rumble and hum in recordings",
      "request": {
       "method": "POST",
@@ -74,6 +121,100 @@
         "v1",
         "scripts",
         "clean_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Turn sound into something to look at: a picture of its waveform, or a video that moves with it",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Turn sound into something to look at: a picture of its waveform, or a video that moves with it.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/draw_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "draw_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"style\": \"waveform\",\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Join audio files, one after the other or all at the same time",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Join audio files, one after the other or all at the same time.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/join_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "join_audio",
         "runs"
        ]
       },
@@ -127,6 +268,53 @@
       "body": {
        "mode": "raw",
        "raw": "{\n  \"inputs\": [\n    \"/home/you/Music/interview.mp3\"\n  ],\n  \"every\": \"10:00\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Keep one part of an audio file, and fade it in and out",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Keep one part of an audio file, and fade it in and out.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/trim_audio/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "trim_audio",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"input\": \"/home/you/Music/interview.mp3\"\n}",
        "options": {
         "raw": {
          "language": "json"
@@ -682,6 +870,241 @@
    "name": "Images scripts",
    "description": "Start one of these",
    "item": [
+    {
+     "name": "Turn, crop and mirror pictures, and change their brightness, contrast, color and sharpness",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Turn, crop and mirror pictures, and change their brightness, contrast, color and sharpness.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/adjust_images/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "adjust_images",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Turn pictures into an animated GIF or WebP",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Turn pictures into an animated GIF or WebP.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/animate_images/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "animate_images",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Make pictures narrower, wider, lower or taller without squeezing what is in them (content-aware scaling)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Make pictures narrower, wider, lower or taller without squeezing what is in them (content-aware scaling).",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/carve_images/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "carve_images",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Change the look of pictures, with effects such as posterize, dither, fisheye, cartoon and VHS",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Change the look of pictures, with effects such as posterize, dither, fisheye, cartoon and VHS.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/image_effects/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "image_effects",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"effect\": \"posterize\",\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Put several pictures into one, as a grid or in rows",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Put several pictures into one, as a grid or in rows.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/make_collage/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "make_collage",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Pictures/photo.jpg\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
     {
      "name": "Remove hidden details from photos, such as where they were taken",
      "request": {
@@ -1259,7 +1682,7 @@
      ]
     },
     {
-     "name": "Save the sound of videos as audio files",
+     "name": "Save the sound of videos as audio files, or convert audio files to another type",
      "request": {
       "method": "POST",
       "header": [
@@ -1268,7 +1691,7 @@
         "value": "application/json"
        }
       ],
-      "description": "Save the sound of videos as audio files.",
+      "description": "Save the sound of videos as audio files, or convert audio files to another type.",
       "url": {
        "raw": "{{address}}/api/v1/scripts/extract_audio/runs",
        "host": [

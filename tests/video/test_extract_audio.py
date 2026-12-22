@@ -12,6 +12,17 @@ class ExtractAudioTest(VideoScriptTest):
                 self.assertEqual(info["kinds"], ["audio"])
                 self.assertAlmostEqual(info["seconds"], 6, delta=0.15)
 
+    def test_quality(self):
+        for kind in ("mp3", "m4a", "opus"):
+            sizes = []
+            for quality in ("low", "medium", "high"):
+                name = f"{quality}.{kind}"
+                # Noise, because a plain tone takes the same space at every quality.
+                ffmpeg("-f", "lavfi", "-i", "anoisesrc=a=0.3:d=3", "-ac", 2, "-y", self.dir / "noise.wav")
+                self.run_script("extract_audio.py", "noise.wav", "--format", kind, "--quality", quality, "-o", name)
+                sizes.append((self.dir / name).stat().st_size)
+            self.assertEqual(sizes, sorted(set(sizes)))
+
     def test_picks_a_track(self):
         source = self.dir / "two.mkv"
         ffmpeg("-i", self.clip, "-i", self.tone, "-map", "0:v", "-map", "0:a", "-map", "1:a", "-c", "copy", source)

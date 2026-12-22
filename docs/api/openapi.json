@@ -382,8 +382,12 @@
       "schema": {
        "type": "string",
        "enum": [
+        "audio_effects",
         "clean_audio",
+        "draw_audio",
+        "join_audio",
         "split_audio",
+        "trim_audio",
         "trim_silence",
         "clean_table",
         "convert_table",
@@ -395,6 +399,11 @@
         "prune_backups",
         "tidy_folder",
         "verify_files",
+        "adjust_images",
+        "animate_images",
+        "carve_images",
+        "image_effects",
+        "make_collage",
         "remove_photo_info",
         "shrink_images",
         "sort_photos",
@@ -941,6 +950,176 @@
     }
    }
   },
+  "/scripts/audio_effects/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "audio_effects",
+    "summary": "Change how recordings, music and videos sound, with effects such as echo, robot, telephone and nightcore",
+    "description": "Change how recordings, music and videos sound, with effects such as echo, robot, telephone and nightcore.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "effect": {
+          "type": "string",
+          "enum": [
+           "echo",
+           "hall",
+           "bathroom",
+           "underwater",
+           "next_door",
+           "telephone",
+           "old_radio",
+           "megaphone",
+           "retro_game",
+           "robot",
+           "chipmunk",
+           "giant",
+           "whisper",
+           "karaoke",
+           "nightcore",
+           "slowed",
+           "bass_boost",
+           "bright",
+           "around",
+           "wide",
+           "chorus",
+           "flanger",
+           "phaser",
+           "tremble",
+           "wobble",
+           "distortion",
+           "backward"
+          ],
+          "description": "What it should sound like\n\n- `echo`: Repeats that fade away, as in the mountains\n- `hall`: A big, empty room\n- `bathroom`: A small room with tiles\n- `underwater`: Dull and bubbly, as under water\n- `next_door`: Music from behind a wall\n- `telephone`: A phone call\n- `old_radio`: Thin and rough, like an old radio\n- `megaphone`: Loud, narrow and distorted\n- `retro_game`: Crunchy sound with few steps, like an old game console\n- `robot`: A flat, metallic voice\n- `chipmunk`: A high voice, at the same speed\n- `giant`: A deep voice, at the same speed\n- `whisper`: A voice without its tone\n- `karaoke`: Softens what is in the middle, which is often the singer. It needs stereo music\n- `nightcore`: Faster and higher\n- `slowed`: Slower and deeper, with some reverb\n- `bass_boost`: More bass\n- `bright`: More treble\n- `around`: Wanders from ear to ear. Best with headphones\n- `wide`: A wider stereo picture\n- `chorus`: As if several played together\n- `flanger`: A whoosh like a passing jet\n- `phaser`: Swirling, like an electric piano of the seventies\n- `tremble`: Quickly louder and softer\n- `wobble`: Quickly higher and lower, like a worn tape\n- `distortion`: Overdriven, like an electric guitar\n- `backward`: Played from the end to the start. The strength makes no difference"
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "1 is subtle, 100 is extreme (default: 50)",
+          "default": 50
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "effect",
+         "inputs"
+        ]
+       },
+       "example": {
+        "effect": "echo",
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/scripts/clean_audio/runs": {
    "post": {
     "tags": [
@@ -997,6 +1176,319 @@
           "maximum": 500,
           "description": "Remove rumble below this pitch; 0 keeps it, for music (default: 80)",
           "default": 80
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/draw_audio/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "draw_audio",
+    "summary": "Turn sound into something to look at: a picture of its waveform, or a video that moves with it",
+    "description": "Turn sound into something to look at: a picture of its waveform, or a video that moves with it.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "style": {
+          "type": "string",
+          "enum": [
+           "waveform",
+           "spectrogram",
+           "wave",
+           "bars",
+           "circle"
+          ],
+          "description": "What to draw\n\n- `waveform`: The whole recording as one wave\n- `spectrogram`: The pitches over time, in colors\n- `wave`: A line that moves with the sound, as a video\n- `bars`: Bars for low to high pitches, as a video\n- `circle`: A figure that shows left and right, as a video"
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "color": {
+          "type": "string",
+          "enum": [
+           "white",
+           "black",
+           "blue",
+           "green",
+           "orange",
+           "pink",
+           "red"
+          ],
+          "description": "Of the lines (default: blue)",
+          "default": "blue"
+         },
+         "background": {
+          "type": "string",
+          "description": "A picture to draw on, such as a cover"
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 4096,
+          "description": "Default: 1280",
+          "default": 1280
+         },
+         "height": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 4096,
+          "description": "Default: 720",
+          "default": 720
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "style",
+         "inputs"
+        ]
+       },
+       "example": {
+        "style": "waveform",
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/join_audio/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "join_audio",
+    "summary": "Join audio files, one after the other or all at the same time",
+    "description": "Join audio files, one after the other or all at the same time.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Audio files, in their order"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "crossfade": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Blend each file into the next one (default: 0). Not together with together.",
+          "default": 0
+         },
+         "together": {
+          "type": "boolean",
+          "description": "Play them all at the same time, such as a voice and music. Not together with crossfade.",
+          "default": false
          }
         },
         "additionalProperties": false,
@@ -1152,6 +1644,149 @@
          "/home/you/Music/interview.mp3"
         ],
         "every": "10:00"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/trim_audio/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "trim_audio",
+    "summary": "Keep one part of an audio file, and fade it in and out",
+    "description": "Keep one part of an audio file, and fade it in and out.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "input": {
+          "type": "string"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "start": {
+          "type": "string",
+          "description": "Where to begin, such as 1:30"
+         },
+         "end": {
+          "type": "string",
+          "description": "Where to stop, such as 2:45"
+         },
+         "fade_in": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Start softly (default: 0)",
+          "default": 0
+         },
+         "fade_out": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "End softly (default: 0)",
+          "default": 0
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "input"
+        ]
+       },
+       "example": {
+        "input": "/home/you/Music/interview.mp3"
        }
       }
      }
@@ -2591,6 +3226,840 @@
        },
        "example": {
         "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/adjust_images/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "adjust_images",
+    "summary": "Turn, crop and mirror pictures, and change their brightness, contrast, color and sharpness",
+    "description": "Turn, crop and mirror pictures, and change their brightness, contrast, color and sharpness.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "turn": {
+          "type": "string",
+          "enum": [
+           "left",
+           "right",
+           "around"
+          ],
+          "description": "A quarter turn, or a half one"
+         },
+         "mirror": {
+          "type": "boolean",
+          "description": "Swap left and right",
+          "default": false
+         },
+         "flip": {
+          "type": "boolean",
+          "description": "Swap top and bottom",
+          "default": false
+         },
+         "crop": {
+          "type": "string",
+          "enum": [
+           "1:1",
+           "4:3",
+           "3:4",
+           "3:2",
+           "2:3",
+           "4:5",
+           "16:9",
+           "9:16"
+          ],
+          "description": "Cut to this shape, width to height, from the middle"
+         },
+         "auto": {
+          "type": "boolean",
+          "description": "Use the full range from dark to bright, for dull pictures",
+          "default": false
+         },
+         "brightness": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100,
+          "description": "From -100 to 100; above 0 is brighter (default: 0)",
+          "default": 0
+         },
+         "contrast": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100,
+          "description": "From -100 to 100; above 0 is more contrast (default: 0)",
+          "default": 0
+         },
+         "color": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100,
+          "description": "From -100 to 100; above 0 is stronger colors (default: 0)",
+          "default": 0
+         },
+         "sharpness": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100,
+          "description": "From -100 to 100; above 0 is sharper (default: 0)",
+          "default": 0
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/animate_images/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "animate_images",
+    "summary": "Turn pictures into an animated GIF or WebP",
+    "description": "Turn pictures into an animated GIF or WebP.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Pictures, in the order they are shown"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "seconds": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 60,
+          "description": "How long each picture stays (default: 0.5)",
+          "default": 0.5
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096,
+          "description": "Most pixels wide (default: 600)",
+          "default": 600
+         },
+         "bounce": {
+          "type": "boolean",
+          "description": "Play it forward and then backward",
+          "default": false
+         },
+         "loop": {
+          "type": "string",
+          "enum": [
+           "forever",
+           "once"
+          ],
+          "default": "forever"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/carve_images/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "carve_images",
+    "summary": "Make pictures narrower, wider, lower or taller without squeezing what is in them (content-aware scaling)",
+    "description": "Make pictures narrower, wider, lower or taller without squeezing what is in them (content-aware scaling).",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 20000,
+          "description": "New width (default: as it is)"
+         },
+         "height": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 20000,
+          "description": "New height (default: as it is)"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/image_effects/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "image_effects",
+    "summary": "Change the look of pictures, with effects such as posterize, dither, fisheye, cartoon and VHS",
+    "description": "Change the look of pictures, with effects such as posterize, dither, fisheye, cartoon and VHS.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "effect": {
+          "type": "string",
+          "enum": [
+           "posterize",
+           "grayscale",
+           "sepia",
+           "negative",
+           "solarize",
+           "vivid",
+           "warm",
+           "cold",
+           "thermal",
+           "night_vision",
+           "dither",
+           "newspaper",
+           "pocket_game",
+           "fisheye",
+           "pinch",
+           "swirl",
+           "ripple",
+           "mirror",
+           "kaleidoscope",
+           "pixelate",
+           "blur",
+           "sharpen",
+           "glow",
+           "tilt_shift",
+           "edges",
+           "sketch",
+           "cartoon",
+           "emboss",
+           "vignette",
+           "film_grain",
+           "old_film",
+           "vhs",
+           "scanlines",
+           "color_shift",
+           "glitch"
+          ],
+          "description": "What it should look like\n\n- `posterize`: Only a few shades of each color, like a printed poster\n- `grayscale`: Less color, down to black and white\n- `sepia`: Brown tones, like an old photo\n- `negative`: Opposite colors, like a film negative\n- `solarize`: Bright parts turn dark, like a photo that got light in the darkroom\n- `vivid`: Stronger colors and contrast\n- `warm`: Evening light\n- `cold`: Winter light\n- `thermal`: False colors, like a heat camera\n- `night_vision`: Green and grainy, like night goggles\n- `dither`: Few colors mixed with dots, like an old computer\n- `newspaper`: Only black and white dots\n- `pocket_game`: Four shades of green and big pixels, like a handheld game of 1989\n- `fisheye`: The middle bulges out, like through a door viewer\n- `pinch`: The middle is squeezed together\n- `swirl`: The picture is stirred around its middle\n- `ripple`: Waves, like a reflection in water\n- `mirror`: The left half is mirrored to the right. The strength makes no difference\n- `kaleidoscope`: One corner is mirrored to all four. The strength makes no difference\n- `pixelate`: Big square pixels\n- `blur`: Everything out of focus\n- `sharpen`: Crisper edges\n- `glow`: Bright parts shine, like in a dream\n- `tilt_shift`: Sharp only in the middle, so that everything looks like a toy\n- `edges`: White outlines on black\n- `sketch`: A pencil drawing\n- `cartoon`: Flat colors with dark outlines\n- `emboss`: Pressed into metal\n- `vignette`: Darker corners\n- `film_grain`: Moving grain, like on film\n- `old_film`: Brown, grainy, flickering and with dark corners\n- `vhs`: Smeared colors, noise and lines, like a video tape\n- `scanlines`: Dark lines, like an old television\n- `color_shift`: Red and blue slide apart, like a 3D film without glasses\n- `glitch`: Broken colors and stripes, like a bad connection"
+         },
+         "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "1 is subtle, 100 is extreme (default: 50)",
+          "default": 50
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "effect",
+         "inputs"
+        ]
+       },
+       "example": {
+        "effect": "posterize",
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/make_collage/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "make_collage",
+    "summary": "Put several pictures into one, as a grid or in rows",
+    "description": "Put several pictures into one, as a grid or in rows.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Pictures, in the order they are shown"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "layout": {
+          "type": "string",
+          "enum": [
+           "grid",
+           "rows"
+          ],
+          "description": "Grid crops every picture to a square, rows shows them whole (default: grid)",
+          "default": "grid"
+         },
+         "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Pictures in each row (default: as many as rows)"
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 20000,
+          "description": "Of the result (default: 2000)",
+          "default": 2000
+         },
+         "gap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Space between and around them (default: 10)",
+          "default": 10
+         },
+         "background": {
+          "type": "string",
+          "enum": [
+           "white",
+           "black",
+           "gray"
+          ],
+          "description": "Default: white",
+          "default": "white"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
        }
       }
      }
@@ -4467,8 +5936,8 @@
      "video scripts"
     ],
     "operationId": "extract_audio",
-    "summary": "Save the sound of videos as audio files",
-    "description": "Save the sound of videos as audio files.",
+    "summary": "Save the sound of videos as audio files, or convert audio files to another type",
+    "description": "Save the sound of videos as audio files, or convert audio files to another type.",
     "requestBody": {
      "required": true,
      "content": {
@@ -4505,6 +5974,16 @@
           ],
           "description": "Original copies the sound without quality loss (default: mp3)",
           "default": "mp3"
+         },
+         "quality": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ],
+          "description": "For MP3, M4A and Opus; lower makes smaller files (default: medium)",
+          "default": "medium"
          },
          "track": {
           "type": "integer",
@@ -6533,16 +8012,16 @@
        "type": "string"
       }
      },
+     "hint": {
+      "type": "string",
+      "description": "What to call the value."
+     },
      "meanings": {
       "type": "object",
       "additionalProperties": {
        "type": "string"
       },
-      "description": "What the choices mean, if their names don't say enough"
-     },
-     "hint": {
-      "type": "string",
-      "description": "What to call the value."
+      "description": "What the choices mean, if their names don't say enough."
      },
      "help": {
       "type": "string",

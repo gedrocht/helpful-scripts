@@ -76,20 +76,29 @@ These are in `scripts/audio/`. They need ffmpeg too, and never change the origin
 | [`clean_audio.py`](docs/audio/clean_audio.md) | Reduces background noise, rumble and hum, also in videos |
 | [`trim_silence.py`](docs/audio/trim_silence.md) | Shortens long pauses in recordings |
 | [`split_audio.py`](docs/audio/split_audio.md) | Splits long recordings by length or chapter, cutting in pauses |
+| [`audio_effects.py`](docs/audio/audio_effects.md) | Changes the sound with 27 effects, such as echo, robot and nightcore |
+| [`trim_audio.py`](docs/audio/trim_audio.md) | Keeps one part, and fades it in and out |
+| [`join_audio.py`](docs/audio/join_audio.md) | Joins files one after the other, or mixes them |
+| [`draw_audio.py`](docs/audio/draw_audio.md) | Draws sound as a waveform, or as a video that moves with it |
 
 `audio_common.py` holds the code they share. They also use the video scripts' code, so keep the two folders together.
 
 ### Image scripts
 
-These are in `scripts/images/`. Only `shrink_images.py` needs something extra: `sudo apt install python3-pil`.
+These are in `scripts/images/`. Most need Pillow: `sudo apt install python3-pil`. `carve_images.py` also needs `python3-numpy`, and `image_effects.py` needs only ffmpeg.
 
 | Script | What it does | Changes your files? |
 | --- | --- | --- |
 | [`shrink_images.py`](docs/images/shrink_images.md) | Makes pictures smaller, and converts JPEG, PNG and WebP | Only adds a copy |
 | [`remove_photo_info.py`](docs/images/remove_photo_info.md) | Removes hidden details such as the location, without touching the picture | Only adds a copy |
 | [`sort_photos.py`](docs/images/sort_photos.md) | Sorts photos into folders by the date they were taken | Only with `--apply` |
+| [`image_effects.py`](docs/images/image_effects.md) | Changes the look with the same 35 effects as for videos |
+| [`carve_images.py`](docs/images/carve_images.md) | Makes pictures narrower or wider without squeezing what is in them |
+| [`adjust_images.py`](docs/images/adjust_images.md) | Turns, crops and mirrors, and changes brightness, contrast and color |
+| [`make_collage.py`](docs/images/make_collage.md) | Puts several pictures into one |
+| [`animate_images.py`](docs/images/animate_images.md) | Turns pictures into an animated GIF or WebP |
 
-`image_common.py` holds the code they share. They also use `video_common.py`, so keep the two folders together.
+`image_common.py` and `pillow_common.py` hold the code they share. They also use `video_common.py`, so keep the two folders together.
 
 ### Data scripts
 

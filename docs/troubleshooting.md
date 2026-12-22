@@ -58,9 +58,9 @@ They share many messages with the video scripts below.
 
 `split_audio.py` found no quiet moment around that time, so listen to how that part ends. A different `--every` can help.
 
-### "Pillow is not installed"
+### "Pillow is not installed" or "NumPy is not installed"
 
-Run the `sudo apt install` command in the message. Outside Ubuntu, use `python3 -m pip install pillow`.
+Run the `sudo apt install` command in the message. Outside Ubuntu, use `python3 -m pip install pillow numpy`.
 
 ### "can't read this picture"
 

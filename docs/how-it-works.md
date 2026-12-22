@@ -23,9 +23,10 @@ A script holds only what is special about its own job. Everything that several s
 | --- | --- | --- |
 | `files_common.py` | Folder names that are typed wrong, output that is cut off, stopping halfway | The file scripts, `sort_photos.py`, `summarize_table.py` and the `helpful` command |
 | `video_common.py` | Starting ffmpeg, naming results, saving them safely | The video, audio, image and data scripts |
-| `effects_common.py` | The effects, each as a filter for ffmpeg | `video_effects.py` |
+| `effects_common.py` | The effects, each as a filter for ffmpeg | `video_effects.py` and `image_effects.py` |
 | `audio_common.py` | Finding the pauses in a recording | The audio scripts |
 | `image_common.py` | Reading the hidden details in pictures | The image scripts |
+| `pillow_common.py` | Opening and saving pictures with Pillow | The image scripts that change pictures |
 | `table_common.py` | Reading and writing CSV, TSV and JSON | The data scripts |
 
 The system scripts share nothing, so each one works by itself.
@@ -49,7 +50,7 @@ The scripts know nothing about the `helpful` command, the jobs or the web app. T
 | Choice | Reason |
 | --- | --- |
 | Python 3.8 | It comes with Ubuntu 20.04, so a server needs nothing new |
-| Only Python's own library | Nothing to install or keep up to date. The one exception is Pillow, for `shrink_images.py`. |
+| Only Python's own library | Nothing to install or keep up to date. The exceptions are Pillow, for most image scripts, and NumPy, for `carve_images.py`. |
 | ffmpeg as a separate program | It handles nearly every video format, and Ubuntu keeps it updated |
 | Preview unless `--apply` is given | A typing mistake costs nothing |
 | Messages in one line | They have to make sense to someone who doesn't know Python |

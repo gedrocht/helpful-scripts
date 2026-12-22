@@ -131,6 +131,25 @@ def find_exif(data):
     return None
 
 
+def upright(path):
+    """Return the ffmpeg filter that turns a photo the right way up, with a comma after it, or nothing.
+
+    path is a copy. It no longer says that it has to be turned afterwards, because newer versions of ffmpeg would do that
+    too, and ffmpeg 9 even passes it on to the result.
+    """
+    turns = {2: "hflip", 3: "hflip,vflip", 4: "vflip", 5: "transpose=0", 6: "transpose=1", 7: "transpose=3",
+             8: "transpose=2"}
+    data = Path(path).read_bytes()
+    try:
+        turn = turns.get(read_tags(find_exif(data)).get(ORIENTATION))
+    except DamagedImage:
+        turn = None  # ffmpeg decides whether it can be shown
+    if not turn:
+        return ""
+    Path(path).write_bytes(without_turn(data))
+    return f"{turn},"
+
+
 def read_tags(exif, offset=None):
     """Return {tag: value} from an Exif block. Text comes back as str and numbers as int, others as bytes.
 
