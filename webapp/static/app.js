@@ -418,13 +418,16 @@ function showRun(box, job, watch) {
         draw(now);
         if (now.status === "running") setTimeout(() => page === shown && text.isConnected && follow(), 4000);
       } catch (error) {
+        if (page !== shown || !text.isConnected) return;
         problem.textContent = error.message;
+        setTimeout(() => page === shown && text.isConnected && events.onerror(), 4000);
       }
     };
   };
   box.replaceChildren(el("div", {className: "state"}, dot, words, time, stop), problem, text, next,
     el("details", {}, el("summary", {}, "The same as a command"), el("pre", {}, job.command)),
-    job.applies ? null : el("details", {}, el("summary", {}, "The same with the API"), el("pre", {}, asRequest(job))));
+    // Unlike el, this would write out a null.
+    ...job.applies ? [] : [el("details", {}, el("summary", {}, "The same with the API"), el("pre", {}, asRequest(job)))]);
   draw(job);
   if (job.status === "running") follow();
 }

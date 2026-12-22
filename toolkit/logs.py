@@ -86,6 +86,23 @@ class LogFile(Quiet, logging.handlers.RotatingFileHandler):
                     opener=lambda name, flags: os.open(name, flags, 0o600))
 
 
+def names(file):
+    """Return the paths of a log file and of its older parts. None has none."""
+    return [file, *(file.with_name(f"{file.name}.{number}") for number in range(1, OLD_FILES + 1))] if file else []
+
+
+def understands_colors(stream):
+    """Tell whether colors work on a terminal. The older console of Windows shows them as text until it is told to."""
+    if os.name != "nt":
+        return True
+    import ctypes
+    import msvcrt
+    console = ctypes.WinDLL("kernel32")
+    handle, mode = ctypes.c_void_p(msvcrt.get_osfhandle(stream.fileno())), ctypes.c_ulong()
+    # The 4 is ENABLE_VIRTUAL_TERMINAL_PROCESSING. Setting it fails where it isn't known.
+    return bool(console.GetConsoleMode(handle, ctypes.byref(mode)) and console.SetConsoleMode(handle, mode.value | 4))
+
+
 def set_up(name, style="auto", level="info", file=None, stream=None):
     """Return a logger that writes to stream (stdout by default), and as JSON to file if one is given.
 
@@ -93,7 +110,8 @@ def set_up(name, style="auto", level="info", file=None, stream=None):
     """
     stream = stream or sys.stdout
     if style == "auto":
-        style = "pretty" if stream.isatty() and "NO_COLOR" not in os.environ else "plain"
+        colorful = stream.isatty() and "NO_COLOR" not in os.environ and understands_colors(stream)
+        style = "pretty" if colorful else "plain"
     logger = logging.getLogger(name)
     logger.setLevel(level.upper())
     logger.propagate = False

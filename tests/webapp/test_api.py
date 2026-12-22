@@ -125,7 +125,8 @@ class FollowTest(WebTest):
         self.assertEqual((kind, end["status"], end["can_apply"], end["length"]), ("end", "done", True, whole["length"]))
         self.assertNotIn("output", end)
         # Someone who lost the connection gets only the rest.
-        for headers, query in (({"Last_Event_ID": str(whole["length"] - 5)}, ""), ({}, f"?from={whole['length'] - 5}")):
+        place = whole["length"] - 5
+        for headers, query in (({"Last_Event_ID": str(place)}, ""), ({}, f"?from={place}"), ({}, f"?from={place}&x=1")):
             text = self.ask("GET", f"/runs/{run['id']}/events{query}", **headers)[1]
             self.assertEqual(json.loads(re.search("^data: (.+)$", text, re.M)[1])["output"], whole["output"][-5:])
 

@@ -1,5 +1,6 @@
 """Rules that every script in the repository follows."""
 import ast
+import shutil
 import subprocess
 import sys
 import unittest
@@ -29,6 +30,14 @@ class RepositoryTest(unittest.TestCase):
                 self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
                 summary = ast.get_docstring(ast.parse(text)).splitlines()[0]
                 self.assertIn(summary, " ".join(result.stdout.decode().split()))
+
+    def test_line_endings_are_saved_the_way_git_expects(self):
+        # Otherwise every new copy of the repository says that a file was changed.
+        result = subprocess.run(["git", "ls-files", "--eol"], cwd=str(ROOT), capture_output=True) \
+            if (ROOT / ".git").exists() and shutil.which("git") else None
+        if not result or result.returncode:
+            self.skipTest("this isn't a copy made with git")
+        self.assertEqual([line for line in result.stdout.decode().splitlines() if line.startswith(("i/crlf", "i/mixed"))], [])
 
     def test_every_script_is_in_the_readme(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
