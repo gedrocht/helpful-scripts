@@ -1,5 +1,10 @@
 # Helpful scripts
 
+[![Tests](https://github.com/gedrocht/helpful-scripts/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/gedrocht/helpful-scripts/actions/workflows/test.yml)
+[![Coverage](https://gedrocht.github.io/helpful-scripts/coverage/badge.svg)](https://gedrocht.github.io/helpful-scripts/coverage/)
+[![Security scan](https://github.com/gedrocht/helpful-scripts/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/gedrocht/helpful-scripts/actions/workflows/codeql.yml)
+[![Website](https://github.com/gedrocht/helpful-scripts/actions/workflows/website.yml/badge.svg?branch=main)](https://gedrocht.github.io/helpful-scripts/)
+
 A toolkit for everyday chores with files, video, audio, images, tables and servers. It is made of small scripts that each do one job, and one command that finds them, runs them, and combines them into jobs. The scripts need Python 3.8 or newer, the version that comes with Ubuntu 20.04. The video and audio scripts also need ffmpeg.
 
 **The documentation is easiest to read on [its website](https://gedrocht.github.io/helpful-scripts/).**

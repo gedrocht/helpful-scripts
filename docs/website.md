@@ -19,6 +19,7 @@ Then open `_site/index.html` in a browser. It works without a web server or an i
 | Manual and technical pages | The file in `docs/` with the same name |
 | Code reference | The docstrings in `scripts/`, `toolkit/` and `webapp/` |
 | API reference | `docs/api/openapi.json`, shown with the Swagger UI from `webapp/static/swagger/` |
+| Coverage report | The tests, which run again while the site is made. It isn't there when you build it yourself |
 | Search | The headings and text of all pages |
 
 The look is in `website/style.css`, and the search and the copy buttons are in `website/page.js`. The fonts are part of the repository, so the site loads nothing from elsewhere.
@@ -31,4 +32,4 @@ Pictures go in `docs/pictures/`. Use only made-up files and names in a screensho
 
 ## How it gets online
 
-When a change reaches `main`, the workflow `.github/workflows/website.yml` builds the site and puts it on GitHub Pages. It takes a minute or two. The address is <https://gedrocht.github.io/helpful-scripts/>.
+When a change reaches `main`, the workflow `.github/workflows/website.yml` builds the site and puts it on GitHub Pages. It takes a few minutes, because the tests run for the coverage report. If a test fails, the site is published all the same. If building it fails, the old site stays. The address is <https://gedrocht.github.io/helpful-scripts/>.

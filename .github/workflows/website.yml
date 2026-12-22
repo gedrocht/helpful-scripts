@@ -2,7 +2,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "scripts/**", "toolkit/**", "webapp/**", "website/**", "requirements-dev.txt", ".github/workflows/website.yml"]
+    paths: ["docs/**", "scripts/**", "tests/**", "toolkit/**", "webapp/**", "website/**", "requirements-dev.txt", ".github/workflows/website.yml"]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -24,6 +24,17 @@ jobs:
           python-version: "3.x"
       - run: pip install -r requirements-dev.txt
       - run: python website/build.py
+      # The coverage report and its badge. Without GitHub's own mirror, which once took 13 minutes to send ffmpeg.
+      - run: |
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg gifsicle
+      - run: coverage run -m unittest discover
+        continue-on-error: true # the tests have a check of their own, and the pages shouldn't wait for it
+      - run: |
+          coverage combine
+          coverage html --fail-under=0 --directory _site/coverage
+          python website/badge.py coverage "$(coverage report --fail-under=0 --format=total)" _site/coverage/badge.svg
       - uses: actions/upload-pages-artifact@v5
 
   publish:
