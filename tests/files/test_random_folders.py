@@ -15,13 +15,14 @@ from tests.helpers import can_make_symlinks
 import backup_folder
 import bulk_rename
 import find_duplicates
+import sort_photos
 import tidy_folder
 
 # The weekly check on GitHub asks for more rounds.
 ROUNDS = int(os.environ.get("RANDOM_ROUNDS", "300"))
-# Chosen to collide with each other, with the folders that tidy_folder.py makes, and after renaming.
+# Chosen to collide with each other, with the folders that the scripts make, and after renaming.
 NAMES = ["a", "b", "A", "ab", "aa", "Other", "Images", "a.pdf", "b.pdf", "A.PDF", "x.jpg", "x (1).jpg", "a.tar.gz",
-         "ba", "bb.pdf", ".hid", "q.part"]
+         "ba", "bb.pdf", ".hid", "q.part", "2021-03-04.jpg", "IMG_20210304_120000.jpg", "2021"]
 LINKS = can_make_symlinks()
 
 
@@ -32,7 +33,7 @@ def fill(folder, rng):
             continue
         if kind < 0.15 and LINKS:
             path.symlink_to(rng.choice(NAMES))
-        elif kind < 0.25 and name in ("Images", "Other"):
+        elif kind < 0.25 and name in ("Images", "Other", "2021"):
             path.mkdir()
             (path / rng.choice(NAMES)).write_text(f"inside {name}")
         else:
@@ -70,7 +71,8 @@ class RandomFolderTest(unittest.TestCase):
                 before = contents(folder)
                 runs = [(find_duplicates, folder), (backup_folder, folder, backups), (tidy_folder, folder, "--apply"),
                         (bulk_rename, folder, rng.choice(["a", "b", ".pdf", "A", "x"]),
-                         rng.choice(["", "a", "b", ".jpg", "A"]), "--apply")]
+                         rng.choice(["", "a", "b", ".jpg", "A"]), "--apply"),
+                        (sort_photos, folder, folder, "--apply")]
                 rng.shuffle(runs)
                 for script, *args in runs:
                     run_main(script, *args)
