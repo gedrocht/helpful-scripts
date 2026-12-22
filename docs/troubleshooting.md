@@ -90,11 +90,13 @@ Names that start with a dot often hold settings and keys, so the web app refuses
 
 ### "4 scripts are running already"
 
-Wait for one to finish, or stop one under "Recent runs".
+Wait for one to finish, or open one under "Recent runs" and press "Stop".
 
 ### "The web app doesn't answer. Is it still running?"
 
-The program on the computer was stopped, or the connection to it is gone. Start it again. Scripts that were running then have been stopped.
+If only the connection was gone, reload the page once it is back. Your scripts have kept running, and are listed under "Recent runs".
+
+If the web app itself was stopped, start it again. That also stopped the scripts it was running, and the list of recent runs starts empty.
 
 ### "the folder of the scripts themselves can't be used"
 
