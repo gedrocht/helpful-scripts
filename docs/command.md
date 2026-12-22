@@ -49,7 +49,7 @@ On Windows, `helpful install` changes nothing. It tells you which folder to add 
 ```
 OK       Python 3.8.10
 OK       ffmpeg 4.2.7-0ubuntu0.1
-MISSING  Pillow, for shrink_images: sudo apt install python3-pil
+MISSING  Pillow, for most image scripts: sudo apt install python3-pil
 optional gifsicle, only for video_to_gif --lossy: sudo apt install gifsicle
 OK       helpful works from any folder
 1 thing(s) missing. All other scripts work without them.

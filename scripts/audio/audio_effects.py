@@ -2,7 +2,7 @@
 """Change how recordings, music and videos sound, with effects such as echo, robot, telephone and nightcore."""
 import argparse
 
-import audio_common  # noqa: F401  (makes the video helpers importable)
+from audio_common import as_stereo
 from level_audio import COVER_ART, KEEP
 from video_common import (FILL_GAPS, MP4_TYPES, Media, VideoError, add_file_arguments, audio_codec, check_length,
                           choose_output, ffmpeg, number, report, run_each, safe_output, subtitle_options, track_names)
@@ -253,12 +253,12 @@ def apply(path, args):
     if kind not in KEEP:
         raise VideoError(f"can't write {kind} files; use .mp4, .mkv, .mp3, .m4a or .wav")
     graph, options = [], track_names(media.audio)
-    for index in range(len(media.audio)):
+    for index, stream in enumerate(media.audio):
         # Labels inside an effect must not appear twice in one graph.
         filters = chosen(strength)
         for name in ("dry", "copy", "wet", "low", "high", "bass", "sides"):
             filters = filters.replace(f"[{name}]", f"[{name}{index}]")
-        graph.append(f"[0:a:{index}]{FILL_GAPS},aformat=sample_fmts=fltp:sample_rates={RATE}:channel_layouts=stereo,"
+        graph.append(f"[0:a:{index}]{FILL_GAPS},{as_stereo(stream)},aformat=sample_fmts=fltp:sample_rates={RATE},"
                      f"{filters},aresample={RATE},aformat=channel_layouts=stereo[a{index}]")
         codec, bitrate = audio_codec(kind, 2)
         options += ["-map", f"[a{index}]", f"-c:a:{index}", codec, *([f"-b:a:{index}", bitrate] if bitrate else [])]

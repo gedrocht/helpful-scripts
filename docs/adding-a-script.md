@@ -7,7 +7,7 @@ Scripts are sorted into folders by category: `files`, `video`, `audio`, `images`
 ## What a script needs
 
 - It runs on Python 3.8, with only the standard library, on a server without a screen.
-- If it can't do without a package, use one that Ubuntu 20.04 offers through `apt`, and say how to install it when it is missing. `--help` must work without it. So far, only `shrink_images.py` needs one (Pillow). Add it to `doctor` in `toolkit/setup.py`.
+- If it can't do without a package, use one that Ubuntu 20.04 offers through `apt`, and say how to install it when it is missing. `--help` must work without it. So far, only image scripts need any (Pillow and NumPy). Add it to `doctor` in `toolkit/setup.py`.
 - It starts with a one-line docstring that says what it does. `--help` shows that line.
 - If it changes or moves files, it shows a preview unless `--apply` is given.
 - If it writes a file, it never replaces an existing one unless told to.

@@ -1,10 +1,11 @@
 # extract_audio.py
 
-Saves the sound of videos as audio files. Needs ffmpeg.
+Saves the sound of videos as audio files, or converts audio files to another type. Needs ffmpeg.
 
 ```sh
 python3 scripts/video/extract_audio.py talk.mp4
 python3 scripts/video/extract_audio.py talk.mp4 --format original
+python3 scripts/video/extract_audio.py song.flac --format mp3 --quality high
 ```
 
 The result is `talk.mp3`, beside the original.
@@ -13,6 +14,7 @@ The result is `talk.mp3`, beside the original.
 | --- | --- | --- |
 | `file` | One or more videos or audio files | |
 | `--format` | `mp3`, `m4a`, `opus`, `flac`, `wav` or `original` | `mp3` |
+| `--quality` | `high`, `medium` or `low`, for MP3, M4A and Opus. Lower makes smaller files. | `medium` |
 | `--track` | Which audio track, for videos with several languages | 1 |
 | `-o`, `--output` | [Output file or folder](../getting-started.md#options-that-the-video-scripts-share). The name has to end in the format's extension. | Beside the original |
 | `--overwrite` | Replaces an earlier result | Off |

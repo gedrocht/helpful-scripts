@@ -20,6 +20,8 @@ def add_effect(path, args):
         picture = Media(copy)
         if not picture.video:
             raise VideoError("this isn't a picture")
+        if not picture.video.get("width"):
+            raise VideoError("can't read this picture. It may be damaged")
         if picture.duration and picture.duration > 0.1:
             raise VideoError("this moves; use scripts/video/video_effects.py")
         turn = upright_filter(path)

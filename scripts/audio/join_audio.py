@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from audio_common import open_audio
+from audio_common import as_stereo, open_audio
 from video_common import (FILL_GAPS, VideoError, add_output_arguments, audio_codec, check_length, choose_output, ffmpeg,
                           number, report, require_type, run, safe_output)
 
@@ -40,9 +40,8 @@ def join(args):
     target = choose_output(args.inputs[0], args.output, "-mixed" if args.together else "-joined", kind if kind in TYPES else ".mp3")
     require_type(target, *TYPES)
     channels = 2 if any(media.audio[0].get("channels", 2) > 1 for media in found) else 1
-    layout = "stereo" if channels == 2 else "mono"
-    graph = [f"[{index}:a:0]{FILL_GAPS},aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts={layout}[s{index}]"
-             for index in range(len(found))]
+    graph = [f"[{index}:a:0]{FILL_GAPS},{as_stereo(media.audio[0]) if channels == 2 else 'anull'},"
+             f"aformat=sample_fmts=fltp:sample_rates=48000[s{index}]" for index, media in enumerate(found)]
     if args.together:
         # amix makes each file softer. The volume undoes that, and the limiter catches what gets too loud.
         graph.append("".join(f"[s{index}]" for index in range(len(found)))

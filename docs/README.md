@@ -32,7 +32,7 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [change_speed](video/change_speed.md) | Speed up or slow down videos |
 | [trim_video](video/trim_video.md) | Keep one part of a video, or remove parts |
 | [join_videos](video/join_videos.md) | Join videos end to end |
-| [extract_audio](video/extract_audio.md) | Save the sound as an audio file |
+| [extract_audio](video/extract_audio.md) | Save the sound as an audio file, or convert audio |
 | [preview_sheet](video/preview_sheet.md) | Make one picture with frames from across a video |
 | [check_videos](video/check_videos.md) | Find damaged or cut-off videos |
 | [convert_video](video/convert_video.md) | Convert videos to another file type or codec |
@@ -51,12 +51,21 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [clean_audio](audio/clean_audio.md) | Reduce background noise, rumble and hum |
 | [trim_silence](audio/trim_silence.md) | Shorten long pauses |
 | [split_audio](audio/split_audio.md) | Split long recordings and audiobooks into parts |
+| [audio_effects](audio/audio_effects.md) | Change the sound with effects |
+| [trim_audio](audio/trim_audio.md) | Keep one part, with fades |
+| [join_audio](audio/join_audio.md) | Join or mix audio files |
+| [draw_audio](audio/draw_audio.md) | Draw sound as a picture or video |
 
 | Image scripts | |
 | --- | --- |
 | [shrink_images](images/shrink_images.md) | Make pictures smaller, and convert them |
 | [remove_photo_info](images/remove_photo_info.md) | Remove hidden details, such as the location |
 | [sort_photos](images/sort_photos.md) | Sort photos into folders by date |
+| [image_effects](images/image_effects.md) | Change the look of pictures with effects |
+| [carve_images](images/carve_images.md) | Content-aware scaling |
+| [adjust_images](images/adjust_images.md) | Turn, crop, and change brightness and color |
+| [make_collage](images/make_collage.md) | Put several pictures into one |
+| [animate_images](images/animate_images.md) | Make an animated GIF or WebP from pictures |
 
 | Data scripts | |
 | --- | --- |

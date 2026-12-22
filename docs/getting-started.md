@@ -2,7 +2,7 @@
 
 ## What you need
 
-- Python 3.8 or newer. Ubuntu 20.04 comes with 3.8. Only `shrink_images.py` needs a Python package: `sudo apt install python3-pil`.
+- Python 3.8 or newer. Ubuntu 20.04 comes with 3.8. Only the image scripts need Python packages: `sudo apt install python3-pil python3-numpy`.
 - For the video and audio scripts, ffmpeg: `sudo apt install ffmpeg`. They work with version 4.2, the one in Ubuntu 20.04, and with newer ones.
 - Only for `video_to_gif.py --lossy`, gifsicle: `sudo apt install gifsicle`.
 
