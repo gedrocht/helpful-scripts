@@ -17,7 +17,7 @@ CODE = "https://github.com/gedrocht/helpful-scripts/blob/main/"
 NAME = "Helpful scripts"
 
 # The pages that aren't about one script, in the order of the menu.
-MANUAL = ["getting-started", "command", "jobs", "web-app", "troubleshooting", "glossary"]
+MANUAL = ["getting-started", "command", "jobs", "web-app", "api", "troubleshooting", "glossary"]
 TECHNICAL = ["how-it-works", "video-common", "adding-a-script", "testing", "website"]
 # These two become the start page.
 START = ["README", "overview"]
@@ -212,7 +212,14 @@ def build(output):
         index += sections(url, title, html)
     # A script instead of a JSON file, because browsers don't let a page opened from a folder read other files.
     (output / "search.js").write_text(f"const PAGES = {json.dumps(index, ensure_ascii=False)};\n", encoding="utf-8")
-    for name in ("style.css", "page.js"):
+    # The description of the API, for reading only: there is no web app behind the website.
+    swagger = ROOT / "webapp" / "static" / "swagger"
+    (output / "swagger").mkdir(exist_ok=True)
+    for path in swagger.iterdir():
+        shutil.copyfile(str(path), str(output / "swagger" / path.name))
+    (output / "api-spec.js").write_text(
+        f"const SPEC = {(DOCS / 'api' / 'openapi.json').read_text(encoding='utf-8')};\n", encoding="utf-8")
+    for name in ("style.css", "page.js", "api-reference.html", "api-reference.js"):
         shutil.copyfile(str(HERE / name), str(output / name))
     shutil.copytree(str(HERE / "fonts"), str(output / "fonts"), dirs_exist_ok=True)
     shutil.copytree(str(DOCS / "pictures"), str(output / "pictures"), dirs_exist_ok=True)

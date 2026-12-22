@@ -6,6 +6,8 @@ import getpass
 import hashlib
 import hmac
 import json
+import logging
+import math
 import os
 import re
 import secrets
@@ -18,20 +20,58 @@ import sys
 import threading
 import time
 from codecs import getincrementaldecoder
+from datetime import datetime, timezone
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+
+import openapi
+from metrics import Metrics
+from tokens import DamagedTokens, Tokens, write_private
+
+from toolkit import VERSION, logs
+
 WINDOWS = os.name == "nt"
 PASSWORD_FILE = Path.home() / ".config" / "helpful-scripts" / "web-password.json"
+TOKENS_FILE = "web-tokens.json"  # in the same folder as the password
 PATH_KINDS = {"file", "folder", "new_folder", "any", "save"}
 PAGES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/api/docs": ("api.html", "text/html; charset=utf-8"),
+    "/api/docs.js": ("api.js", "text/javascript; charset=utf-8"),
+    "/api/docs.css": ("api.css", "text/css; charset=utf-8"),
+    "/api/swagger-ui-bundle.js": ("swagger/swagger-ui-bundle.js", "text/javascript; charset=utf-8"),
+    "/api/swagger-ui.css": ("swagger/swagger-ui.css", "text/css; charset=utf-8"),
 }
+# What the API can do. openapi.py describes each of these, and a test compares the two.
+API = openapi.BASE
+ROUTES = [(method, re.compile(API + re.sub(r"{(\w+)}", r"(?P<\1>\\w+)", path)), name) for method, path, name in (
+    ("GET", "/health", "health"),
+    ("POST", "/session", "sign_in"),
+    ("DELETE", "/session", "sign_out"),
+    ("GET", "/info", "info"),
+    ("GET", r"/openapi\.json", "description"),
+    ("GET", "/metrics", "metrics"),
+    ("GET", "/scripts", "list_scripts"),
+    ("GET", "/scripts/{script}", "show_script"),
+    ("POST", "/scripts/{script}/runs", "start_run"),
+    ("GET", "/runs", "list_runs"),
+    ("GET", "/runs/{run}", "show_run"),
+    ("DELETE", "/runs/{run}", "forget_run"),
+    ("GET", "/runs/{run}/events", "follow_run"),
+    ("POST", "/runs/{run}/apply", "apply_run"),
+    ("POST", "/runs/{run}/stop", "stop_run"),
+    ("POST", "/files", "list_files"),
+)]
+WITHOUT_SIGNING_IN = {"health", "sign_in"}
+WITHOUT_BODY = {"apply_run", "stop_run"}  # these need no JSON
 # The page may load only its own files, and no other site may show it in a frame.
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
@@ -40,6 +80,9 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
+# Swagger UI sets styles from its code, and has pictures in its style sheet.
+DOCS_HEADERS = {**HEADERS, "Content-Security-Policy": HEADERS["Content-Security-Policy"].replace(
+    "style-src 'self'", "style-src 'self' 'unsafe-inline'")}
 LONGEST_REQUEST = 1_000_000  # bytes
 LONGEST_OUTPUT = 400_000  # characters of a script's output to keep
 MOST_RUNNING = 4  # scripts at the same time
@@ -49,6 +92,9 @@ SESSION_HOURS = 12
 SHORTEST_PASSWORD = 10
 GUESSES = 5  # wrong passwords from one address per minute
 STOP_SECONDS = 10  # how long a script may take to clean up when it is stopped
+MOST_FOLLOWERS = 32  # requests at the same time for live output, because each one keeps a thread
+FOLLOW_SECONDS = 0.2  # how often live output is sent
+log = logging.getLogger("helpful.web")
 
 
 class Refused(Exception):
@@ -76,12 +122,7 @@ def new_password():
 def save_password(path, password):
     """Store the hash of a password in a file that only this user can read."""
     salt = secrets.token_bytes(16)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    partial.unlink(missing_ok=True)  # so that the permissions below are really used
-    with open(partial, "x", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600)) as file:
-        json.dump({"salt": salt.hex(), "hash": scramble(password, salt).hex()}, file)
-    os.replace(partial, path)
+    write_private(path, {"salt": salt.hex(), "hash": scramble(password, salt).hex()})
 
 
 def load_password(path):
@@ -228,13 +269,20 @@ class Folders:
 
 # --- Running scripts ---
 
+def number_text(value):
+    """Return a number from JSON as it is typed on the command line, so 720.0 becomes 720. Leave the rest alone."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return value
+    return str(int(value)) if value == int(value) else repr(value)
+
+
 def build_arguments(script, values, folders):
-    """Turn the values from a form into command-line arguments. Raise Refused for anything that isn't allowed.
+    """Turn the options of a request into command-line arguments. Raise Refused for anything that isn't allowed.
 
     The script itself still checks things such as numbers, so its own messages explain those.
     """
     if not isinstance(values, dict):
-        raise Refused("The form is damaged. Load the page again.")
+        raise Refused("The options have to be a JSON object.")
     options = {option["name"]: option for option in script["options"]}
     if set(values) - set(options):
         raise Refused(f"{script['id']} has no option {sorted(set(values) - set(options))[0]!r}")
@@ -251,6 +299,8 @@ def build_arguments(script, values, folders):
             continue
         several = option["many"] or option["repeat"]
         given = [] if given is None else given if several else [given]
+        if option["kind"] in ("number", "time", "choice") and isinstance(given, list):
+            given = [number_text(item) for item in given]
         if not isinstance(given, list) or not all(isinstance(item, str) and "\0" not in item for item in given):
             raise Refused(f"{name} isn't valid")
         # An empty text can be on purpose, such as to remove part of every name.
@@ -275,12 +325,12 @@ def build_arguments(script, values, folders):
 class Job:
     """One run of a script."""
 
-    def __init__(self, script, values, arguments, applies=False):
-        """Start the script. Raise Refused if that fails."""
+    def __init__(self, script, values, arguments, applies=False, ended=lambda job: None):
+        """Start the script. Raise Refused if that fails. ended is called with this run when it is over."""
         self.id = secrets.token_hex(8)
         self.script, self.values, self.arguments, self.applies = script, values, arguments, applies
         self.started, self.ended = time.time(), None
-        self.code, self.stopped, self.applied = None, False, None
+        self.code, self.stopped, self.applied, self.when_ended = None, False, None, ended
         self.text, self.left_out, self.tail = "", 0, ""
         path = ROOT / "scripts" / script["category"] / f"{script['id']}.py"
         shown = ["python" if WINDOWS else "python3", str(path.relative_to(ROOT)), *arguments]
@@ -322,6 +372,7 @@ class Job:
             skipped = self.left_out - len(self.tail)
             self.text += (f"\n\n[{skipped:,} characters left out]\n\n" if skipped else "") + self.tail
         self.code, self.ended = code, time.time()
+        self.when_ended(self)
 
     @property
     def status(self):
@@ -366,17 +417,27 @@ class Job:
             except OSError:
                 pass
 
+    @property
+    def seconds(self):
+        """How long it has been running, or how long it took."""
+        return (self.ended or time.time()) - self.started
+
     def summary(self):
         """Return what the list of runs shows."""
-        return {"id": self.id, "script": self.script["id"], "status": self.status, "started": self.started,
-                "seconds": (self.ended or time.time()) - self.started, "applies": self.applies}
+        return {"id": self.id, "script": self.script["id"], "status": self.status, "started": moment(self.started),
+                "seconds": round(self.seconds, 3), "applies": self.applies}
 
     def details(self, start=0):
         """Return everything about the run, with the output from character start."""
         # The status is read first. If the script ends in between, the page asks once more.
         summary, applies, text = self.summary(), self.can_apply, self.text
-        return {**summary, "code": self.code, "values": self.values, "command": self.command, "applied": self.applied,
-                "can_apply": applies, "text": text[start:], "length": len(text)}
+        return {**summary, "exit_code": self.code, "options": self.values, "command": self.command,
+                "applied_by": self.applied, "can_apply": applies, "output": text[start:], "length": len(text)}
+
+
+def moment(seconds):
+    """Return a time in the form that JSON usually has, such as 2026-01-31T12:00:00Z."""
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 class Runner:
@@ -386,6 +447,7 @@ class Runner:
         """scripts is the list from describe.py."""
         self.scripts = {script["id"]: script for script in scripts}
         self.folders = folders
+        self.metrics = Metrics()
         self.jobs = {}
         self.lock = threading.RLock()  # apply holds it while it calls add
 
@@ -394,18 +456,31 @@ class Runner:
         with self.lock:
             if sum(job.ended is None for job in self.jobs.values()) >= MOST_RUNNING:
                 raise Refused(f"{MOST_RUNNING} scripts are running already. Wait for one to finish, or stop one.", 429)
-            started = Job(*job, **options)
+            started = Job(*job, **options, ended=self.ended)
             self.jobs[started.id] = started
             finished = [job.id for job in self.jobs.values() if job.ended is not None]
             for old in finished[:max(0, len(finished) - MOST_REMEMBERED)]:
                 del self.jobs[old]
             return started
 
+    def ended(self, job):
+        """Count a run that is over, and log it."""
+        name = job.script["id"]
+        self.metrics.add("helpful_runs_total", script=name, result=job.status)
+        self.metrics.add("helpful_run_seconds_total", job.seconds, script=name)
+        logs.event(log, logging.INFO if job.status in ("done", "stopped") else logging.WARNING, f"run {job.status}",
+                   run=job.id, script=name, exit_code=job.code, seconds=round(job.seconds, 2))
+
+    def script(self, name):
+        """Return the description of a script. Raise Refused if there is none with this name."""
+        try:
+            return self.scripts[name]
+        except KeyError:
+            raise Refused("There is no such script.", 404) from None
+
     def start(self, name, values):
-        """Run a script with the values from its form. One that can change files only shows a preview."""
-        script = self.scripts.get(name) if isinstance(name, str) else None
-        if not script:
-            raise Refused("There is no such script.", 404)
+        """Run a script with the given options. One that can change files only shows a preview."""
+        script = self.script(name)
         return self.add(script, values, build_arguments(script, values, self.folders))
 
     def apply(self, preview):
@@ -424,6 +499,17 @@ class Runner:
             return self.jobs[name]
         except KeyError:
             raise Refused("This run is no longer remembered.", 404) from None
+
+    def forget(self, name):
+        """Remove a run that is over from the list. Raise Refused if it is still running."""
+        with self.lock:
+            if self.find(name).ended is None:
+                raise Refused("This run isn't over yet. Stop it first.", 409)
+            del self.jobs[name]
+
+    def running(self):
+        """Return how many scripts are running."""
+        return sum(job.ended is None for job in list(self.jobs.values()))
 
     def recent(self):
         """Return a summary of every run, the newest first."""
@@ -447,9 +533,11 @@ class Server(ThreadingHTTPServer):
     # On Windows, this setting would let two servers use the same port at once.
     allow_reuse_address = not WINDOWS
 
-    def __init__(self, address, runner, doorkeeper):
+    def __init__(self, address, runner, doorkeeper, tokens):
         """Start listening on address, a pair of an IP address and a port."""
-        self.runner, self.doorkeeper = runner, doorkeeper
+        self.runner, self.doorkeeper, self.tokens = runner, doorkeeper, tokens
+        self.followers = threading.BoundedSemaphore(MOST_FOLLOWERS)
+        self.description = json.dumps(openapi.describe_api(list(runner.scripts.values()))).encode()
         super().__init__(address, Handler)
 
     def server_bind(self):
@@ -468,144 +556,309 @@ class Handler(BaseHTTPRequestHandler):
 
     server_version, sys_version = "helpful-scripts", ""
     timeout = 30  # seconds for a silent connection
+    query = ""
+    status = 0  # of the answer
+    who = None  # "password", or the name of a token
+    read_only = False
 
     def log_message(self, *_args):
-        """Keep the terminal quiet. log says what matters."""
+        """Leave out what http.server would print. log says what matters."""
 
-    def log(self, text):
-        """Print what someone did, with the time and their address."""
-        # A line break in a name could pass for another line of this list, and other codes could change the terminal.
-        text = "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
-        try:
-            print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.client_address[0]} {text}", flush=True)
-        except OSError:
-            pass  # the terminal was closed, or its disk is full. That must not look as if the request failed.
+    def log(self, message, level=logging.INFO, **details):
+        """Log what someone did, with their address and the number that the answer has too."""
+        logs.event(log, level, message, address=self.client_address[0], token=self.who if self.who != "password" else None,
+                   request=self.request_id, **details)
+
+    def send_response(self, code, message=None):
+        """Start an answer, and remember its status for the log."""
+        self.status = code
+        super().send_response(code, message)
+
+    def start_answer(self, status, kind, headers=()):
+        """Send everything that comes before the content."""
+        self.send_response(status)
+        for name, value in [*(DOCS_HEADERS if self.path.partition("?")[0] == "/api/docs" else HEADERS).items(), *headers]:
+            self.send_header(name, value)
+        self.send_header("X-Request-ID", self.request_id)
+        if kind:
+            self.send_header("Content-Type", kind)
 
     def send(self, status, body, kind="application/json", headers=()):
         """Send a whole answer."""
-        self.send_response(status)
-        for name, value in [*HEADERS.items(), *headers]:
-            self.send_header(name, value)
-        self.send_header("Content-Type", kind)
-        self.send_header("Content-Length", str(len(body)))
+        self.start_answer(status, kind, headers)
+        if status != 204:  # which means that there is no content
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def answer(self, action):
-        """Send what action returns as JSON, or explain why it is refused."""
-        headers = []
+    def respond(self):
+        """Answer any request. Afterwards, count it and log it."""
+        self.request_id = secrets.token_hex(6)
+        began = time.monotonic()
+        path, _, self.query = self.path.partition("?")
         try:
-            status, data = 200, action(headers)
+            if self.command == "GET" and path in PAGES:
+                name, kind = PAGES[path]
+                self.send(200, (HERE / "static" / name).read_bytes(), kind)
+            else:
+                self.answer(path)
+        finally:
+            seconds = time.monotonic() - began
+            metrics = self.server.runner.metrics
+            metrics.add("helpful_http_requests_total", method=self.command, status=self.status)
+            if not path.endswith("/events"):
+                metrics.add("helpful_http_request_seconds_total", seconds, method=self.command)
+            self.log("request", logging.DEBUG, method=self.command, path=path, status=self.status,
+                     milliseconds=round(seconds * 1000, 1))
+
+    do_GET = do_POST = do_DELETE = do_PUT = do_PATCH = respond
+
+    def answer(self, path):
+        """Carry out a request to the API, or explain why it is refused."""
+        self.extra = []  # headers
+        try:
+            name, parts, allowed = self.find_route(path)
+            data = self.read_request(not name or name in WITHOUT_BODY) if self.command != "GET" else {}
+            if name not in WITHOUT_SIGNING_IN:
+                self.need_access()
+            if allowed and not name:
+                self.extra.append(("Allow", ", ".join(allowed)))
+                raise Refused(f"This address doesn't know {self.command}, only {' and '.join(allowed)}.", 405)
+            if not name:
+                raise Refused("There is nothing here.", 404)
+            result = getattr(self, name)(data, **parts)
         except Refused as error:
-            status, data = error.status, {"error": str(error)}
+            self.explain(error.status, str(error))
+        except DamagedTokens as error:
+            self.explain(500, str(error))
         except OSError as error:
-            status, data = 500, {"error": f"That didn't work: {error}"}
-        self.send(status, json.dumps(data).encode(), headers=headers)
+            if isinstance(error, (ConnectionError, socket.timeout)):
+                raise  # nobody is listening any more
+            self.explain(500, f"That didn't work: {error}")
+        else:
+            if result is not None:
+                status, content = result
+                self.send(status, b"" if content is None else json.dumps(content).encode(), headers=self.extra)
+
+    def explain(self, status, detail):
+        """Send an error in the form of RFC 9457, which many programs understand."""
+        problem = {"type": "about:blank", "title": self.responses[status][0], "status": status, "detail": detail,
+                   "request_id": self.request_id}
+        if status >= 500:
+            self.log(detail, logging.ERROR)
+        self.send(status, json.dumps(problem).encode(), "application/problem+json", self.extra)
+
+    def find_route(self, path):
+        """Return (name, values from the path, methods that the path knows). The name is None if nothing fits."""
+        allowed = []
+        for method, pattern, name in ROUTES:
+            match = pattern.fullmatch(path)
+            if match and method == self.command:
+                return name, match.groupdict(), []
+            if match:
+                allowed.append(method)
+        return None, {}, allowed
+
+    # Who is asking
 
     @property
     def cookie(self):
         """The name of the session cookie. Browsers share cookies between ports, so the port is part of it."""
         return f"helpful_scripts_{self.server.server_port}"
 
-    def token(self):
-        """Return the session token that the browser sent, or an empty text."""
+    def session(self):
+        """Return the session that the browser sent, or an empty text."""
         try:
             return SimpleCookie(self.headers.get("Cookie", ""))[self.cookie].value
         except (KeyError, CookieError):
             return ""
 
-    def need_session(self):
-        """Raise Refused unless this browser is signed in."""
-        if not self.server.doorkeeper.knows(self.token()):
+    def need_access(self):
+        """Raise Refused unless this browser is signed in, or the program has a token that allows this."""
+        kind, _, token = self.headers.get("Authorization", "").partition(" ")
+        if kind.lower() == "bearer":
+            found = self.server.tokens.find(token.strip())
+            if not found:
+                self.extra.append(("WWW-Authenticate", 'Bearer error="invalid_token"'))
+                raise Refused("This access token isn't valid.", 401)
+            self.who, self.read_only = found
+        elif self.server.doorkeeper.knows(self.session()):
+            self.who = "password"
+        else:
+            self.extra.append(("WWW-Authenticate", "Bearer"))
             raise Refused("Sign in first.", 401)
+        # Listing a folder only looks at it. It isn't a GET, because addresses end up in logs and histories.
+        if self.read_only and self.command != "GET" and self.path.partition("?")[0] != f"{API}/files":
+            raise Refused("This access token can only read.", 403)
 
-    def set_cookie(self, headers, value, seconds):
+    def set_cookie(self, value, seconds):
         """Add a header with the session cookie. Scripts on a page can't read it, and other sites can't use it."""
-        headers.append(("Set-Cookie", f"{self.cookie}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={seconds}"))
+        self.extra.append(("Set-Cookie",
+                           f"{self.cookie}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={seconds}"))
 
-    def do_GET(self):
-        """Send a page, or information for it."""
-        path, _, query = self.path.partition("?")
-        if path in PAGES:
-            name, kind = PAGES[path]
-            self.send(200, (HERE / "static" / name).read_bytes(), kind)
-            return
-
-        def action(_headers):
-            self.need_session()
-            runner = self.server.runner
-            if path == "/api/state":
-                return {"scripts": list(runner.scripts.values()), "computer": socket.gethostname(),
-                        "jobs": runner.recent()}
-            if path == "/api/jobs":
-                return {"jobs": runner.recent()}
-            if match := re.fullmatch(r"/api/jobs/(\w+)", path):
-                start = re.fullmatch(r"from=(\d{1,9})", query)
-                return runner.find(match[1]).details(int(start[1]) if start else 0)
-            raise Refused("There is nothing here.", 404)
-        self.answer(action)
-
-    def read_request(self):
-        """Return the JSON object that the browser sent. Raise Refused if another site sent it."""
+    def read_request(self, may_be_empty=False):
+        """Return the JSON object that came with the request. Raise Refused if another site sent it."""
         try:
-            length = int(self.headers.get("Content-Length", ""))
+            length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             length = -1
-        if not 0 <= length <= LONGEST_REQUEST:
+        if not 0 <= length <= LONGEST_REQUEST or self.headers.get("Transfer-Encoding"):
             self.close_connection = True
-            raise Refused("The request is too long.", 413)
+            raise Refused("The request is too long, or doesn't say how long it is.", 413)
         body = self.rfile.read(length)
         # Another site can make a browser send a form here, but not JSON, and the browser says where it comes from.
         origin = self.headers.get("Origin")
-        if (self.headers.get_content_type() != "application/json"
-                or origin is not None and origin.partition("://")[2] != self.headers.get("Host")):
+        if origin is not None and origin.partition("://")[2] != self.headers.get("Host"):
             raise Refused("This request came from another site.", 403)
+        if not body and (self.command == "DELETE" or may_be_empty and "Content-Type" not in self.headers):
+            return {}
+        if self.headers.get_content_type() != "application/json":
+            raise Refused("Send JSON, with the header Content-Type: application/json.", 415)
+        if not body and may_be_empty:  # many programs name the type even if they send nothing
+            return {}
         try:
-            # Python 3.8 needs many seconds to read a very long whole number, and no other request is answered meanwhile.
-            # Anyone could send one without signing in. Reading it as a float takes no time.
-            data = json.loads(body, parse_int=float)
+            data = json.loads(body, parse_int=whole_number)
         except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):
-            raise Refused("The request is damaged.")
+            raise Refused("The request has to be a JSON object.")
         return data
 
-    def do_POST(self):
-        """Sign in or out, list a folder, or start, apply or stop a script."""
-        def action(headers):
-            data = self.read_request()
-            doorkeeper, runner = self.server.doorkeeper, self.server.runner
-            if self.path == "/api/sign-in":
-                try:
-                    token = doorkeeper.sign_in(str(data.get("password", "")), self.client_address[0])
-                except Refused:
-                    self.log("gave a wrong password")
-                    raise
-                self.log("signed in")
-                self.set_cookie(headers, token, SESSION_HOURS * 3600)
-                return {}
-            self.need_session()
-            if self.path == "/api/sign-out":
-                doorkeeper.sign_out(self.token())
-                self.set_cookie(headers, "", 0)
-                return {}
-            if self.path == "/api/files":
-                return runner.folders.list(data.get("path"), data.get("filter"))
-            if self.path == "/api/jobs":
-                job = runner.start(data.get("script"), data.get("values"))
-                self.log(f"started: {job.command}")
-                return job.details()
-            if match := re.fullmatch(r"/api/jobs/(\w+)/(apply|stop)", self.path):
-                job = runner.find(match[1])
-                if match[2] == "apply":
-                    job = runner.apply(job)
-                    self.log(f"started: {job.command}")
-                else:
-                    job.stop()
-                    self.log(f"stopped: {job.command}")
-                return job.details()
-            raise Refused("There is nothing here.", 404)
-        self.answer(action)
+    def start_from(self):
+        """Return the character from which the caller wants the output. A browser that lost the connection says it too."""
+        text = self.headers.get("Last-Event-ID") or parse_qs(self.query).get("from", [""])[0]
+        return int(text) if re.fullmatch(r"[0-9]{1,9}", text) else 0
+
+    # What the API can do. Each returns (status, content), or None if it has sent the answer itself.
+
+    def health(self, _data):
+        """Say that the web app works. For programs that watch it, so it needs no password and gives nothing away."""
+        return 200, {"status": "ok"}
+
+    def sign_in(self, data):
+        """Start a session for a browser."""
+        try:
+            token = self.server.doorkeeper.sign_in(str(data.get("password", "")), self.client_address[0])
+        except Refused as error:
+            self.server.runner.metrics.add("helpful_wrong_passwords_total")
+            self.log("sign-in refused", logging.WARNING, reason=str(error))
+            raise
+        self.log("signed in")
+        self.set_cookie(token, SESSION_HOURS * 3600)
+        return 200, {"hours": SESSION_HOURS}
+
+    def sign_out(self, _data):
+        """End the session."""
+        self.server.doorkeeper.sign_out(self.session())
+        self.set_cookie("", 0)
+        return 204, None
+
+    def info(self, _data):
+        """Say which computer this is, and what the web app allows."""
+        return 200, {"version": VERSION, "computer": socket.gethostname(), "most_running": MOST_RUNNING,
+                     "folders": [str(folder) for folder in self.server.runner.folders.allowed],
+                     "read_only": self.read_only}
+
+    def description(self, _data):
+        """Send the OpenAPI description of all this."""
+        self.send(200, self.server.description)
+
+    def metrics(self, _data):
+        """Send the counters for Prometheus."""
+        runner = self.server.runner
+        self.send(200, runner.metrics.text(runner.running()).encode(), "text/plain; version=0.0.4; charset=utf-8")
+
+    def list_scripts(self, _data):
+        """List every script with its options."""
+        return 200, {"scripts": list(self.server.runner.scripts.values())}
+
+    def show_script(self, _data, script):
+        """Describe one script."""
+        return 200, self.server.runner.script(script)
+
+    def list_files(self, data):
+        """List a folder."""
+        return 200, self.server.runner.folders.list(data.get("path"), data.get("filter"))
+
+    def started(self, job):
+        """Log a new run, and return the answer about it."""
+        self.log("run started", run=job.id, script=job.script["id"], command=job.command)
+        self.extra.append(("Location", f"{API}/runs/{job.id}"))
+        return 201, job.details()
+
+    def start_run(self, data, script):
+        """Start a script."""
+        return self.started(self.server.runner.start(script, data))
+
+    def list_runs(self, _data):
+        """List the runs that are remembered."""
+        return 200, {"runs": self.server.runner.recent()}
+
+    def show_run(self, _data, run):
+        """Describe one run, with its output."""
+        return 200, self.server.runner.find(run).details(self.start_from())
+
+    def apply_run(self, _data, run):
+        """Make the changes that a preview showed."""
+        runner = self.server.runner
+        return self.started(runner.apply(runner.find(run)))
+
+    def stop_run(self, _data, run):
+        """Stop a script."""
+        job = self.server.runner.find(run)
+        job.stop()
+        self.log("run stopping", run=job.id, script=job.script["id"])
+        return 202, job.details(self.start_from())
+
+    def forget_run(self, _data, run):
+        """Remove a run from the list."""
+        self.server.runner.forget(run)
+        return 204, None
+
+    def follow_run(self, _data, run):
+        """Send the output of a run while it is printed, as server-sent events."""
+        job, place = self.server.runner.find(run), self.start_from()
+        if not self.server.followers.acquire(blocking=False):
+            raise Refused("Too many programs are following runs already. Ask for the run itself instead.", 429)
+        try:
+            self.start_answer(200, "text/event-stream; charset=utf-8")
+            self.end_headers()
+            told = 0
+            while True:
+                # Read before the output, because all of it is there once the run is over.
+                over = job.ended is not None
+                details = job.details(place)
+                output, place = details.pop("output"), details["length"]
+                if output:
+                    self.send_event("output", {"output": output, "length": place}, place)
+                if over:
+                    self.send_event("end", details)
+                    return
+                if time.monotonic() - told >= 1:  # this also notices when nobody is listening any more
+                    self.need_access()
+                    # Without what stays the same. With thousands of files, that would be a lot to send every second.
+                    self.send_event("status", {name: value for name, value in details.items()
+                                               if name not in ("options", "command")})
+                    told = time.monotonic()
+                time.sleep(FOLLOW_SECONDS)
+        except (Refused, DamagedTokens):
+            pass  # the session ended. The browser asks again, and then gets a proper answer.
+        finally:
+            self.server.followers.release()
+
+    def send_event(self, kind, data, place=None):
+        """Send one server-sent event. A browser that loses the connection repeats the last place that it got."""
+        number = f"id: {place}\n" if place is not None else ""
+        self.wfile.write(f"event: {kind}\n{number}data: {json.dumps(data)}\n\n".encode())
+
+
+def whole_number(text):
+    """Read a whole number from JSON. A very long one becomes a float.
+
+    Python 3.8 needs many seconds for one with a million digits, and no other request is answered meanwhile. Anyone
+    could send one without signing in. Reading it as a float takes no time.
+    """
+    return int(text) if len(text) < 20 else float(text)
 
 
 # --- Starting ---
@@ -635,6 +888,23 @@ def read_scripts():
     result = subprocess.run([sys.executable, str(HERE / "describe.py")], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, check=True)
     return json.loads(result.stdout.decode())
+
+
+def change_tokens(args, tokens):
+    """Make, list or remove an access token, and say what happened."""
+    try:
+        if args.new_token is not None:
+            token = tokens.add(args.new_token, args.read_only)
+            print(f"Token: {token}\nIt is shown only this once. Send it as the header: Authorization: Bearer {token}")
+        elif args.remove_token is not None:
+            tokens.remove(args.remove_token)
+            print(f"Removed {args.remove_token}. It no longer works.")
+        else:
+            for name, token in tokens.read().items():
+                print(f"{name}  {'read only' if token['read_only'] else 'full access'}, "
+                      f"made {time.strftime('%Y-%m-%d', time.localtime(token.get('created', 0)))}")
+    except ValueError as error:
+        sys.exit(f"Error: {error}")
 
 
 def network_address():
@@ -669,9 +939,27 @@ def main():
     parser.add_argument("--set-password", action="store_true", help="choose a new password and stop")
     parser.add_argument("--password-file", type=Path, default=PASSWORD_FILE, metavar="PATH",
                         help="where the password's hash is kept (default: in .config in your home folder)")
+    tokens = parser.add_argument_group("access tokens for programs that use the API")
+    change = tokens.add_mutually_exclusive_group()  # or one of them would be left out without a word
+    change.add_argument("--new-token", metavar="NAME", help="make a token, print it once and stop")
+    change.add_argument("--list-tokens", action="store_true", help="show the names of the tokens and stop")
+    change.add_argument("--remove-token", metavar="NAME", help="make a token useless and stop")
+    tokens.add_argument("--read-only", action="store_true", help="with --new-token: it can look, but not run scripts")
+    logging_group = parser.add_argument_group("what is logged")
+    logging_group.add_argument("--log-format", choices=logs.FORMATS, default="auto",
+                               help="how it looks here (default: auto, which means in color on a terminal)")
+    logging_group.add_argument("--log-level", choices=logs.LEVELS, default="info",
+                               help="debug also shows every request (default: info)")
+    logging_group.add_argument("--log-file", type=Path, metavar="PATH", help="also write it to a file, as JSON")
     args = parser.parse_args()
+    if args.read_only and args.new_token is None:
+        parser.error("--read-only only works with --new-token")
     sys.stdout.reconfigure(errors="backslashreplace")
+    known = Tokens(args.password_file.with_name(TOKENS_FILE))
     try:
+        if args.new_token is not None or args.list_tokens or args.remove_token is not None:
+            change_tokens(args, known)
+            return
         if args.set_password:
             save_password(args.password_file, ask_password())
             print("Saved. Restart the web app if it is running.")
@@ -683,11 +971,15 @@ def main():
             save_password(args.password_file, password)
             print(f"Password: {password}\nIt is shown only this once. Choose your own with --set-password.\n")
         doorkeeper = Doorkeeper(*load_password(args.password_file))
-        folders = Folders(args.folder, [ROOT, args.password_file.parent])
+        folders = Folders(args.folder, [ROOT, args.password_file.parent, *logs.names(args.log_file)])
+        logs.set_up(log.name, args.log_format, args.log_level, args.log_file)
+        known.read()  # so that a damaged file is noticed now
         runner = Runner(read_scripts(), folders)
-        server = Server(("0.0.0.0" if args.lan else "127.0.0.1", args.port), runner, doorkeeper)
+        server = Server(("0.0.0.0" if args.lan else "127.0.0.1", args.port), runner, doorkeeper, known)
     except KeyboardInterrupt:
         sys.exit("Stopped.")
+    except DamagedTokens as error:
+        sys.exit(f"Error: {error}")
     except subprocess.CalledProcessError:
         sys.exit("Error: one of the scripts can't be loaded (see the message above)")
     except EOFError:
@@ -703,6 +995,7 @@ def main():
         print(f"On the network:   http://{network_address() or 'the address of this computer'}:{server.server_port}")
         if in_wsl():
             print("This is WSL, which other computers can't reach by default. Start it with Windows' own Python instead.")
+    print(f"API:              http://localhost:{server.server_port}/api/docs")
     print(f"Folders: {', '.join(map(str, folders.allowed))}", flush=True)
     for name in ("SIGTERM", "SIGHUP", "SIGBREAK"):
         # nohup ignores SIGHUP on purpose, so leave that alone.

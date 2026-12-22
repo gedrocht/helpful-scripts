@@ -38,6 +38,7 @@ On Windows, `helpful install` changes nothing. It tells you which folder to add 
 | `helpful docs NAME` | Shows the page about a script in the terminal |
 | `helpful job` | Lists your jobs. See [Jobs](jobs.md) for making and running them. |
 | `helpful web ...` | Starts [the web app](web-app.md), such as `helpful web --folder ~/Videos` |
+| `helpful --version` | Shows the version of the scripts |
 | `helpful doctor` | Checks that this computer has what the scripts need |
 | `helpful install` | Makes `helpful` work from any folder |
 

@@ -1,6 +1,7 @@
 """Tests for the web app: who may use it, which files it may touch, and how it runs scripts."""
 import errno
 import http.client
+import io
 import json
 import os
 import re
@@ -20,10 +21,12 @@ sys.path.insert(0, str(ROOT / "webapp"))
 
 import server
 
+from toolkit import logs
+
+API = "/api/v1"
 PASSWORD = "only-for-tests"
 SALT = b"salt"
 SCRIPTS = server.read_scripts()
-LOG = server.Handler.log  # the tests replace it to stay quiet
 
 
 def script(name):
@@ -120,6 +123,13 @@ class ArgumentsTest(ScriptTest):
         self.assertEqual(self.build("compress_video", inputs=files, output=str(self.open), overwrite=True, size=""),
                          [f"--output={self.open}", "--overwrite", "--", *files])
 
+    def test_numbers(self):
+        files = [str(self.open / "a.mp4")]
+        for given, expected in ((720, "720"), (720.0, "720"), ("720", "720"), (1e300, str(int(1e300))), (-1, "-1")):
+            self.assertEqual(self.build("compress_video", inputs=files, size=given), [f"--size={expected}", "--", *files])
+        self.assertEqual(self.build("clean_audio", inputs=files, hum=50), ["--hum=50", "--", *files])
+        self.assertEqual(self.build("trim_video", input=files[0], start=1.5), ["--start=1.5", "--", *files])
+
     def test_refuses(self):
         inside, outside = str(self.open / "a.mp4"), str(self.dir / "secret/c.mp4")
         for name, values in [
@@ -130,7 +140,10 @@ class ArgumentsTest(ScriptTest):
             ("compress_video", {"inputs": [inside], "output": outside}),
             ("compress_video", {"inputs": [inside], "output": [inside]}),
             ("compress_video", {"inputs": [inside], "overwrite": "yes"}),
-            ("compress_video", {"inputs": [inside], "size": 720}),
+            ("compress_video", {"inputs": [inside], "size": True}),
+            ("compress_video", {"inputs": [inside], "size": float("inf")}),
+            ("compress_video", {"inputs": [5]}),
+            ("bulk_rename", {"folder": str(self.open), "find": 1, "replace": ""}),
             ("compress_video", {"inputs": [inside], "unknown": "1"}),
             ("find_space", {}),
             ("tidy_folder", {"folder": str(self.open), "apply": True}),
@@ -156,18 +169,19 @@ class WebTest(ScriptTest):
         super().setUp()
         self.runner = server.Runner(SCRIPTS, server.Folders([self.dir]))
         doorkeeper = server.Doorkeeper(SALT, server.scramble(PASSWORD, SALT))
-        self.server = server.Server(("127.0.0.1", 0), self.runner, doorkeeper)
+        self.tokens = server.Tokens(self.dir.parent / "tokens.json")
+        self.server = server.Server(("127.0.0.1", 0), self.runner, doorkeeper, self.tokens)
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.addCleanup(self.runner.stop_all)
-        quiet = mock.patch.object(server.Handler, "log")
-        quiet.start()
-        self.addCleanup(quiet.stop)
+        self.logged = io.StringIO()
+        logs.set_up(server.log.name, "json", "debug", stream=self.logged)
         self.cookie = ""
 
     def ask(self, method, path, data=None, **headers):
-        """Send a request. Return the status, the answer and the headers."""
+        """Send a request to the API, or for a page if path has two slashes. Return the status, the answer and the headers."""
+        path = path[1:] if path.startswith("//") else API + path
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
         self.addCleanup(connection.close)
         headers = {"Cookie": self.cookie, **{name.replace("_", "-"): value for name, value in headers.items()}}
@@ -177,36 +191,37 @@ class WebTest(ScriptTest):
         connection.request(method, path, body, headers)
         response = connection.getresponse()
         text = response.read()
-        json_answer = response.headers.get_content_type() == "application/json"
+        json_answer = text and response.headers.get_content_type() in ("application/json", "application/problem+json")
         return response.status, json.loads(text) if json_answer else text.decode(), response.headers
 
     def sign_in(self):
-        status, _, headers = self.ask("POST", "/api/sign-in", {"password": PASSWORD})
+        status, _, headers = self.ask("POST", "/session", {"password": PASSWORD})
         self.assertEqual(status, 200)
         self.cookie = headers["Set-Cookie"].split(";")[0]
         return headers["Set-Cookie"]
 
     def good(self, path, data=None):
         status, answer, _ = self.ask("GET" if data is None else "POST", path, data)
-        self.assertEqual(status, 200, answer)
+        self.assertIn(status, (200, 201, 202, 204), answer)
         return answer
 
     def finish(self, job, seconds=30):
         """Wait until a run ends, and return its details."""
         deadline = time.monotonic() + seconds
-        while (now := self.good(f"/api/jobs/{job['id']}"))["status"] == "running":
+        while (now := self.good(f"/runs/{job['id']}"))["status"] == "running":
             self.assertLess(time.monotonic(), deadline, "it takes too long")
             time.sleep(0.05)
+        self.runner.find(job["id"]).reader.join(5)  # it counts and logs the run just after that
         return now
 
     def start(self, name, **values):
-        return self.good("/api/jobs", {"script": name, "values": values})
+        return self.good(f"/scripts/{name}/runs", values)
 
 
 class DoorTest(WebTest):
     def test_pages_are_protected(self):
         for path in server.PAGES:
-            status, text, headers = self.ask("GET", path)
+            status, text, headers = self.ask("GET", f"/{path}")
             self.assertEqual(status, 200)
             self.assertTrue(text)
             self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
@@ -215,66 +230,75 @@ class DoorTest(WebTest):
     def test_nothing_works_without_signing_in(self):
         for cookie in ("", f"helpful_scripts_{self.server.server_port}=guess", "broken=\"; ;"):
             self.cookie = cookie
-            for path in ("/api/state", "/api/jobs", "/api/jobs/1", "/api/other", "/../server.py"):
+            for path in ("/info", "/scripts", "/runs", "/runs/1", "/runs/1/events", "/metrics", "/openapi.json", "/other",
+                         "//api/other", "//../server.py"):
                 self.assertEqual(self.ask("GET", path)[0], 401, path)
-            for path in ("/api/files", "/api/jobs", "/api/jobs/1/stop", "/api/jobs/1/apply", "/api/sign-out"):
+            for path in ("/files", "/scripts/find_space/runs", "/runs/1/stop", "/runs/1/apply", "/health", "/other"):
                 self.assertEqual(self.ask("POST", path, {})[0], 401, path)
+            for path in ("/session", "/runs/1"):
+                self.assertEqual(self.ask("DELETE", path)[0], 401, path)
         self.assertEqual(self.runner.jobs, {})
 
     def test_signing_in_and_out(self):
         cookie = self.sign_in()
         self.assertIn("HttpOnly", cookie)
         self.assertIn("SameSite=Strict", cookie)
-        self.assertEqual(len(self.good("/api/state")["scripts"]), len(SCRIPTS))
-        self.good("/api/sign-out", {})
-        self.assertEqual(self.ask("GET", "/api/state")[0], 401)
+        self.assertEqual(len(self.good("/scripts")["scripts"]), len(SCRIPTS))
+        self.assertEqual(self.ask("DELETE", "/session")[0], 204)
+        self.assertEqual(self.ask("GET", "/info")[0], 401)
 
     def test_sessions_end(self):
         self.sign_in()
         with mock.patch.object(server.time, "monotonic", return_value=time.monotonic() + 13 * 3600):
-            self.assertEqual(self.ask("GET", "/api/state")[0], 401)
+            self.assertEqual(self.ask("GET", "/info")[0], 401)
 
     def test_guessing_is_slowed_down(self):
         for _ in range(server.GUESSES):
-            self.assertEqual(self.ask("POST", "/api/sign-in", {"password": "wrong"})[0], 403)
-        self.assertEqual(self.ask("POST", "/api/sign-in", {"password": PASSWORD})[0], 429)
+            self.assertEqual(self.ask("POST", "/session", {"password": "wrong"})[0], 403)
+        self.assertEqual(self.ask("POST", "/session", {"password": PASSWORD})[0], 429)
         with mock.patch.object(server.time, "monotonic", return_value=time.monotonic() + 61):
             self.sign_in()
 
     def test_other_sites_are_refused(self):
         self.sign_in()
         own = f"http://127.0.0.1:{self.server.server_port}"
-        self.assertEqual(self.ask("POST", "/api/files", {}, Origin=own)[0], 200)
-        for headers in ({"Origin": "http://evil.example"}, {"Origin": "null"}, {"Content_Type": "text/plain"},
-                        {"Content_Type": "application/x-www-form-urlencoded"}):
+        self.assertEqual(self.ask("POST", "/files", {}, Origin=own)[0], 200)
+        for headers, status in (({"Origin": "http://evil.example"}, 403), ({"Origin": "null"}, 403),
+                                ({"Content_Type": "text/plain"}, 415),
+                                ({"Content_Type": "application/x-www-form-urlencoded"}, 415)):
             with self.subTest(headers):
-                self.assertEqual(self.ask("POST", "/api/files", {}, **headers)[0], 403)
-
-    def test_a_closed_terminal_is_no_problem(self):
-        handler = mock.Mock(client_address=("192.0.2.1", 1))
-        with mock.patch("builtins.print", side_effect=OSError(5, "Input/output error")) as output:
-            LOG(handler, "signed in")
-        output.assert_called_once()
+                self.assertEqual(self.ask("POST", "/files", {}, **headers)[0], status)
+                self.assertEqual(self.ask("POST", "/runs/1/stop", b"", **headers)[0], status)
+        self.assertEqual(self.ask("DELETE", "/session", Origin="http://evil.example")[0], 403)
+        self.good("/info")  # still signed in
 
     def test_long_numbers_do_not_keep_the_server_busy(self):
         # Python 3.8 would need about 15 seconds for this one. Nobody has to be signed in to send it.
         begin = time.monotonic()
-        self.assertEqual(self.ask("POST", "/api/sign-in", b'{"password": ' + b"9" * 900_000 + b"}")[0], 403)
+        self.assertEqual(self.ask("POST", "/session", b'{"password": ' + b"9" * 900_000 + b"}")[0], 403)
         self.assertLess(time.monotonic() - begin, 5)
 
-    def test_the_log_stays_one_line_for_each_event(self):
-        handler = mock.Mock(client_address=("10.0.0.1", 1))
-        with mock.patch("builtins.print") as printed:
-            LOG(handler, "started: 'é\n2026-01-01 10.0.0.2 signed in\x1b[2J'")
-        self.assertTrue(printed.call_args[0][0].endswith(r"started: 'é\n2026-01-01 10.0.0.2 signed in\x1b[2J'"))
+    def test_the_log_says_who_did_what(self):
+        self.ask("POST", "/session", {"password": "wrong"})
+        self.sign_in()
+        self.finish(self.start("find_duplicates", folder=str(self.dir)))
+        self.server.shutdown()
+        events = [json.loads(line) for line in self.logged.getvalue().splitlines()]
+        messages = [event["message"] for event in events if event["message"] != "request"]
+        self.assertEqual(messages, ["sign-in refused", "signed in", "run started", "run done"])
+        started = next(event for event in events if event["message"] == "run started")
+        self.assertEqual((started["script"], started["address"]), ("find_duplicates", "127.0.0.1"))
+        self.assertNotIn("wrong\"", self.logged.getvalue())  # nobody's password, not even a mistyped one
+        self.assertNotIn(PASSWORD, self.logged.getvalue())
 
     def test_damaged_requests(self):
         self.sign_in()
         for body in (b"", b"[]", b"{", b"\xff", b"[" * 100_000):
-            self.assertEqual(self.ask("POST", "/api/files", body)[0], 400)
-        self.assertEqual(self.ask("POST", "/api/files", b"", Content_Length="99999999")[0], 413)
-        self.assertEqual(self.ask("GET", "/api/other")[0], 404)
-        self.assertEqual(self.ask("POST", "/api/other", {})[0], 404)
+            self.assertEqual(self.ask("POST", "/files", body)[0], 400)
+        self.assertEqual(self.ask("POST", "/files", b"", Content_Length="99999999")[0], 413)
+        self.assertEqual(self.ask("POST", "/files", b"{}", Transfer_Encoding="chunked", Content_Length="2")[0], 413)
+        self.assertEqual(self.ask("GET", "/other")[0], 404)
+        self.assertEqual(self.ask("POST", "/other", {})[0], 404)
 
 
 class RunTest(WebTest):
@@ -284,52 +308,52 @@ class RunTest(WebTest):
 
     def test_files(self):
         self.make({"music/a.mp3": "a"})
-        answer = self.good("/api/files", {"path": str(self.dir / "music")})
+        answer = self.good("/files", {"path": str(self.dir / "music")})
         self.assertEqual([entry["name"] for entry in answer["entries"]], ["a.mp3"])
-        self.assertEqual(self.ask("POST", "/api/files", {"path": str(self.dir.parent)})[0], 403)
+        self.assertEqual(self.ask("POST", "/files", {"path": str(self.dir.parent)})[0], 403)
 
     def test_a_script_runs(self):
         self.make({"a": "same", "b": "same", "é": "other"})
         job = self.finish(self.start("find_duplicates", folder=str(self.dir)))
-        self.assertEqual((job["status"], job["code"], job["can_apply"]), ("done", 0, False))
-        self.assertIn("1 set(s) of duplicates found.\n", job["text"])
+        self.assertEqual((job["status"], job["exit_code"], job["can_apply"]), ("done", 0, False))
+        self.assertIn("1 set(s) of duplicates found.\n", job["output"])
         self.assertIn("find_duplicates.py", job["command"])
-        self.assertEqual(self.good(f"/api/jobs/{job['id']}?from={job['length'] - 7}")["text"], "found.\n")
-        self.assertEqual([run["id"] for run in self.good("/api/jobs")["jobs"]], [job["id"]])
+        self.assertEqual(self.good(f"/runs/{job['id']}?from={job['length'] - 7}")["output"], "found.\n")
+        self.assertEqual([run["id"] for run in self.good("/runs")["runs"]], [job["id"]])
 
     def test_unusual_names_arrive_whole(self):
         self.make({"é ü 日本.txt": "x"})
         job = self.finish(self.start("tidy_folder", folder=str(self.dir)))
-        self.assertIn("é ü 日本.txt", job["text"])
+        self.assertIn("é ü 日本.txt", job["output"])
 
     def test_a_mistake_is_explained(self):
         job = self.finish(self.start("find_duplicates", folder=str(self.dir), min_size="-1"))
-        self.assertEqual((job["status"], job["code"]), ("failed", 2))
-        self.assertIn("not a whole number", job["text"])
-        self.assertEqual(self.ask("POST", "/api/jobs", {"script": "../x", "values": {}})[0], 404)
-        self.assertEqual(self.ask("POST", "/api/jobs", {"script": ["x"], "values": {}})[0], 404)
+        self.assertEqual((job["status"], job["exit_code"]), ("failed", 2))
+        self.assertIn("not a whole number", job["output"])
+        self.assertEqual(self.ask("POST", "/scripts/x/runs", {})[0], 404)
+        self.assertEqual(self.ask("POST", "/scripts/../x/runs", {})[0], 404)
 
     def test_changes_need_a_preview(self):
         self.make({"a.txt": "a"})
         values = {"folder": str(self.dir)}
-        self.assertEqual(self.ask("POST", "/api/jobs", {"script": "tidy_folder", "values": {**values, "apply": True}})[0],
+        self.assertEqual(self.ask("POST", "/scripts/tidy_folder/runs", {**values, "apply": True})[0],
                          400)
         preview = self.finish(self.start("tidy_folder", **values))
         self.assertTrue(preview["can_apply"])
         self.assertEqual(self.names(), ["a.txt"])
-        applied = self.finish(self.good(f"/api/jobs/{preview['id']}/apply", {}))
+        applied = self.finish(self.good(f"/runs/{preview['id']}/apply", {}))
         self.assertEqual((applied["status"], applied["applies"], applied["can_apply"]), ("done", True, False))
         self.assertEqual(self.names(), ["Documents/a.txt"])
         # Neither of them can be applied again.
         for job in (preview, applied):
-            self.assertEqual(self.ask("POST", f"/api/jobs/{job['id']}/apply", {})[0], 409)
+            self.assertEqual(self.ask("POST", f"/runs/{job['id']}/apply", {})[0], 409)
 
     def test_a_preview_is_applied_only_once(self):
         self.make({f"{number}.txt": "" for number in range(50)})
         preview = self.finish(self.start("tidy_folder", folder=str(self.dir)))
         answers = []
         clicks = [threading.Thread(target=lambda: answers.append(
-            self.ask("POST", f"/api/jobs/{preview['id']}/apply", {})[0])) for _ in range(4)]
+            self.ask("POST", f"/runs/{preview['id']}/apply", {})[0])) for _ in range(4)]
         # Starting takes a moment here, so that all the requests arrive in it.
         popen = subprocess.Popen
         with mock.patch.object(server.subprocess, "Popen", lambda *args, **more: time.sleep(0.3) or popen(*args, **more)):
@@ -337,7 +361,7 @@ class RunTest(WebTest):
                 click.start()
             for click in clicks:
                 click.join()
-        self.assertEqual(sorted(answers), [200, 409, 409, 409])
+        self.assertEqual(sorted(answers), [201, 409, 409, 409])
         self.runner.stop_all()
 
     def test_an_empty_preview_can_not_be_applied(self):
@@ -352,11 +376,11 @@ class RunTest(WebTest):
         job = self.slow()
         self.assertEqual(job["status"], "running")
         time.sleep(0.5)  # so that the script is past its start, and can say goodbye
-        self.good(f"/api/jobs/{job['id']}/stop", {})
+        self.good(f"/runs/{job['id']}/stop", {})
         job = self.finish(job)
         self.assertEqual((job["status"], job["can_apply"]), ("stopped", False))
         self.assertEqual(self.names(), ["a" * 40 + "!"])
-        self.good(f"/api/jobs/{job['id']}/stop", {})  # does nothing
+        self.good(f"/runs/{job['id']}/stop", {})  # does nothing
 
     def test_a_script_that_does_not_listen_is_ended(self):
         job = self.slow()
@@ -368,29 +392,29 @@ class RunTest(WebTest):
             if number != (signal.CTRL_BREAK_EVENT if server.WINDOWS else signal.SIGTERM):
                 real(process, number)
         with mock.patch.object(target, name, deaf), mock.patch.object(server, "STOP_SECONDS", 0.3):
-            self.good(f"/api/jobs/{job['id']}/stop", {})
+            self.good(f"/runs/{job['id']}/stop", {})
             self.assertEqual(self.finish(job)["status"], "stopped")
 
     def test_too_many_at_once(self):
         with mock.patch.object(server, "MOST_RUNNING", 1), mock.patch.object(server, "MOST_REMEMBERED", 1):
             job = self.slow()
             values = {"folder": str(self.dir)}
-            self.assertEqual(self.ask("POST", "/api/jobs", {"script": "find_duplicates", "values": values})[0], 429)
-            self.good(f"/api/jobs/{job['id']}/stop", {})
+            self.assertEqual(self.ask("POST", "/scripts/find_duplicates/runs", values)[0], 429)
+            self.good(f"/runs/{job['id']}/stop", {})
             self.finish(job)
             first = self.finish(self.start("find_duplicates", **values))
             second = self.finish(self.start("find_duplicates", **values))
             # Older ones are forgotten when a new one starts.
-            self.assertEqual([run["id"] for run in self.good("/api/jobs")["jobs"]], [second["id"], first["id"]])
-            self.assertEqual(self.ask("GET", f"/api/jobs/{job['id']}")[0], 404)
+            self.assertEqual([run["id"] for run in self.good("/runs")["runs"]], [second["id"], first["id"]])
+            self.assertEqual(self.ask("GET", f"/runs/{job['id']}")[0], 404)
 
     def test_long_output_keeps_its_start_and_end(self):
         self.make({f"file {number:04}.txt": "" for number in range(300)})
         with mock.patch.object(server, "LONGEST_OUTPUT", 1000):
             job = self.finish(self.start("tidy_folder", folder=str(self.dir)))
         self.assertLess(job["length"], 3200)
-        self.assertTrue(job["text"].startswith("file 0000.txt ->"))
-        self.assertIn("characters left out]", job["text"])
+        self.assertTrue(job["output"].startswith("file 0000.txt ->"))
+        self.assertIn("characters left out]", job["output"])
         self.assertTrue(job["can_apply"])
 
     def test_too_many_files_for_one_command(self):
@@ -403,8 +427,18 @@ class RunTest(WebTest):
 
     def test_a_script_that_can_not_start(self):
         with mock.patch.object(server.subprocess, "Popen", side_effect=OSError("too long")):
-            status, answer, _ = self.ask("POST", "/api/jobs", {"script": "check_server", "values": {}})
-        self.assertEqual((status, answer), (400, {"error": "The script couldn't be started: too long"}))
+            status, answer, _ = self.ask("POST", "/scripts/check_server/runs", {})
+        self.assertEqual((status, answer["detail"]), (400, "The script couldn't be started: too long"))
+
+
+    def test_forgetting_a_run(self):
+        job = self.slow()
+        self.assertEqual(self.ask("DELETE", f"/runs/{job['id']}")[0], 409)
+        self.good(f"/runs/{job['id']}/stop", {})
+        self.finish(job)
+        self.assertEqual(self.ask("DELETE", f"/runs/{job['id']}")[0], 204)
+        self.assertEqual(self.ask("GET", f"/runs/{job['id']}")[0], 404)
+        self.assertEqual(self.good("/runs")["runs"], [])
 
 
 class StartTest(ScriptTest):
@@ -463,7 +497,7 @@ class StartTest(ScriptTest):
         port = int(re.search(r"http://localhost:(\d+)", text)[1])
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
         self.addCleanup(connection.close)
-        connection.request("POST", "/api/sign-in", json.dumps({"password": password}),
+        connection.request("POST", f"{API}/session", json.dumps({"password": password}),
                            {"Content-Type": "application/json"})
         self.assertEqual(connection.getresponse().status, 200)
         if os.name == "posix":
@@ -489,6 +523,10 @@ class StartTest(ScriptTest):
         with mock.patch.object(server, "Folders", side_effect=OSError("stop here")) as made, self.assertRaises(SystemExit):
             self.main("--folder", self.dir, "--password-file", self.dir / "settings" / "password.json")
         self.assertEqual(made.call_args[0], ([self.dir], [ROOT, self.dir / "settings"]))
+        log = self.dir / "web.log"
+        with mock.patch.object(server, "Folders", side_effect=OSError("stop here")) as made, self.assertRaises(SystemExit):
+            self.main("--folder", self.dir, "--password-file", self.dir / "settings" / "password.json", "--log-file", log)
+        self.assertLessEqual({log, self.dir / "web.log.1", self.dir / "web.log.5"}, set(made.call_args[0][1]))
 
     def test_choosing_a_password(self):
         file = self.dir / "password.json"
@@ -502,6 +540,27 @@ class StartTest(ScriptTest):
         for answers in (["short"], ["long enough 1", "long enough 2"]):
             with mock.patch.object(server.getpass, "getpass", side_effect=answers), self.assertRaises(SystemExit):
                 self.main("--set-password", "--password-file", file)
+
+    def test_tokens(self):
+        where = ("--password-file", self.dir / "password.json")
+        text = self.run_server("--new-token", "postman", *where)
+        token = re.search("^Token: (hs_.+)$", text, re.M)[1]
+        self.assertNotIn(token, (self.dir / "web-tokens.json").read_text())
+        self.run_server("--new-token", "grafana", "--read-only", *where)
+        self.assertRegex(self.run_server("--list-tokens", *where), "(?s)^postman  full access, made 20.*grafana  read only")
+        self.assertIn("already", self.run_server("--new-token", "postman", *where, ok=False))
+        self.assertIn("use only letters", self.run_server("--new-token", "a b", *where, ok=False))
+        self.assertIn("Removed postman", self.run_server("--remove-token", "postman", *where))
+        self.assertIn("no token called postman", self.run_server("--remove-token", "postman", *where, ok=False))
+        self.assertIn("only works with", self.run_server("--read-only", *where, ok=False))
+        both = self.run_server("--new-token", "new", "--remove-token", "grafana", *where, ok=False)
+        self.assertIn("not allowed with", both)
+        for option in ("--new-token", "--remove-token"):  # such as when a variable is empty
+            text = self.run_server(option, "", *where, "--folder", self.dir, ok=False)
+            self.assertRegex(text, "^Error: (use only|there is no token)")
+        self.make({"web-tokens.json": '{"a": 1}'})
+        self.assertIn("is damaged", self.run_server("--list-tokens", *where, ok=False))
+        self.assertFalse((self.dir / "password.json").exists())
 
     @needs_signals
     def test_stopping_the_server_stops_its_scripts(self):

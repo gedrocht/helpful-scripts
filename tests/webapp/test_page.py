@@ -1,6 +1,8 @@
 """Tests for the page of the web app, in a real browser. They need Playwright, and Chrome."""
+import json
 import os
 import re
+import threading
 import unittest
 from unittest import mock
 
@@ -205,6 +207,7 @@ class RunTest(PageTest):
         self.status("Finished")
         self.assertEqual(self.names(), ["1.jpg"])
         expect(self.button("Apply these changes")).to_have_count(0)
+        expect(self.page.locator("main")).not_to_contain_text("null")
 
     def test_a_changed_form_needs_a_new_preview(self):
         self.make({"a.txt": "1"})
@@ -218,13 +221,13 @@ class RunTest(PageTest):
         self.make({"a.txt": "1"})
         self.enter("bulk_rename")
         held = []
-        self.page.route(re.compile("/api/jobs/"), held.append)  # so that the preview seems to be running still
+        self.page.route(re.compile("/api/v1/runs/"), held.append)  # so that the preview seems to be running still
         self.preview(folder=str(self.dir), find="a", replace="b")
         self.status("Running")
         self.page.locator("#field-replace").fill("c")
-        self.page.unroute(re.compile("/api/jobs/"))
         for route in held:
             route.continue_()
+        self.page.unroute(re.compile("/api/v1/runs/"))
         self.status("Finished")
         expect(self.page.get_by_text("You changed the options")).to_be_visible()
         expect(self.button("Apply these changes")).to_have_count(0)
@@ -243,6 +246,117 @@ class RunTest(PageTest):
         expect(self.page.get_by_role("dialog")).to_be_hidden()
         self.button("Apply these changes").click()
         expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
+
+    def test_the_output_arrives_while_the_script_runs(self):
+        self.make({f"{number}.txt": "x" for number in range(3)})
+        self.enter("find_duplicates")
+        with mock.patch.object(server.Handler, "send_event", autospec=True, side_effect=server.Handler.send_event) as sent:
+            self.page.locator("#field-folder").fill(str(self.dir))
+            self.button("Run").click()
+            self.status("Finished")
+        self.assertEqual(sent.call_args[0][1], "end")
+        expect(self.page.locator("pre.output")).to_contain_text("1 set(s) of duplicates found")
+
+    def test_a_lost_connection_is_picked_up_again(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        lost = []
+        real = server.Handler.follow_run
+
+        def drop_once(handler, data, run):
+            if lost:
+                return real(handler, data, run)
+            lost.append(run)
+            raise ConnectionResetError
+        with mock.patch.object(server.Handler, "follow_run", drop_once):
+            self.preview(folder=str(self.dir), find="a", replace="b")
+            self.status("Finished")
+        self.assertEqual(len(lost), 1)
+        self.assertEqual(self.page.locator("pre.output").text_content().count("a.txt"), 1)
+
+    def test_a_hidden_tab_leaves_the_connection_to_others(self):
+        # Browsers open only 6 to one address, and a seventh tab with a running script would never load.
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        go, asked = threading.Event(), []
+        self.addCleanup(go.set)
+        real = server.Handler.follow_run
+
+        def count(handler, data, run):
+            asked.append(run)
+            return real(handler, data, run)
+
+        def hide(hidden):
+            self.page.evaluate("""hidden => {
+                Object.defineProperty(document, "hidden", {value: hidden, configurable: true});
+                document.dispatchEvent(new Event("visibilitychange"));
+            }""", hidden)
+        with mock.patch.object(server.Handler, "follow_run", count), \
+                mock.patch.object(server.Job, "ended", property(
+                    lambda job: job.__dict__.get("ended") if go.is_set() else None,
+                    lambda job, value: job.__dict__.update(ended=value)), create=True):
+            self.preview(folder=str(self.dir), find="a", replace="b")
+            expect(self.page.locator("pre.output")).to_contain_text("Preview only")
+            free = self.server.followers._value
+            hide(True)
+            for _ in range(50):
+                if self.server.followers._value > free:
+                    break
+                self.page.wait_for_timeout(100)
+            self.assertEqual(self.server.followers._value, server.MOST_FOLLOWERS)
+            hide(False)
+            for _ in range(50):
+                if len(asked) == 2:
+                    break
+                self.page.wait_for_timeout(100)
+            go.set()
+            self.status("Finished")
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(self.page.locator("pre.output").text_content().count("Preview only"), 1)
+
+    def test_applying_can_be_tried_again(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        expect(self.button("Apply these changes")).to_be_visible()  # or the preview itself would be refused
+        with mock.patch.object(server, "MOST_RUNNING", 0):
+            self.button("Apply these changes").click()
+            expect(self.page.get_by_text("running already")).to_be_visible()
+        self.button("Apply these changes").click()
+        expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
+
+    def test_keeps_trying_when_the_web_app_is_away_for_a_while(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        away = {"events": 0, "run": 0}
+        self.page.route("**/events?*", lambda route: self.fail_once(away, "events", route, status=502))
+        self.page.route(re.compile(r"/runs/\w+$"), lambda route: self.fail_once(away, "run", route))
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        self.status("Finished")
+        self.assertEqual(away["events"], 1)
+        self.assertGreaterEqual(away["run"], 2)
+
+    @staticmethod
+    def fail_once(counts, name, route, status=None):
+        counts[name] += 1
+        if counts[name] > 1:
+            route.continue_()
+        elif status:
+            route.fulfill(status=status)
+        else:
+            route.abort()
+
+    def test_shows_the_request_to_the_api(self):
+        self.make({"it's.txt": "1"})
+        self.enter("find_duplicates")
+        self.page.locator("#field-folder").fill(str(self.dir))
+        self.page.locator("#field-min_size").fill("2")
+        self.button("Run").click()
+        self.status("Finished")
+        self.page.get_by_text("The same with the API").click()
+        shown = self.page.locator("details[open] pre")
+        expect(shown).to_contain_text(f"{self.url}api/v1/scripts/find_duplicates/runs")
+        expect(shown).to_contain_text('"min_size":2')
 
     def test_mistakes_are_explained(self):
         self.enter("tidy_folder")
@@ -279,6 +393,26 @@ class RunTest(PageTest):
         self.button("Choose folder").click()
         expect(self.page.get_by_role("dialog").get_by_text(name)).to_be_visible()
         self.assertEqual(self.page.locator("img").count(), 0)
+
+
+class ApiPageTest(PageTest):
+    def test_needs_signing_in(self):
+        self.page.goto(f"{self.url}api/docs")
+        expect(self.page.get_by_role("link", name="Sign in to the web app")).to_be_visible()
+
+    def test_a_script_can_be_run_from_the_description(self):
+        self.make({"a": "same", "b": "same"})
+        self.enter()
+        self.page.get_by_role("link", name="API", exact=True).click()
+        expect(self.page.get_by_role("heading", name="Helpful scripts")).to_be_visible()
+        # The checks of the API's own description are in test_api.py. This is about the page and its limits.
+        self.page.locator("#tag-files_scripts, [id^='operations-tag-files_scripts']").first.click()
+        block = self.page.locator("#operations-files_scripts-find_duplicates")
+        block.locator("button").first.click()
+        block.locator("textarea").fill(json.dumps({"folder": str(self.dir)}))
+        block.get_by_role("button", name="Execute").click()
+        expect(block.locator(".live-responses-table tbody .response-col_status").first).to_contain_text("201")
+        self.runner.stop_all()
 
 
 del WebTest  # or its tests would run here too

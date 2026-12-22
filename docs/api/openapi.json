@@ -1,0 +1,5055 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Helpful scripts",
+  "version": "1.0.0",
+  "description": "Runs the [helpful scripts](https://github.com/gedrocht/helpful-scripts) from any program.\nThe web page uses this API too, so it can do everything that the page can.\n\n**Signing in.** Programs send an access token: `Authorization: Bearer hs_...`. Make one with\n`python3 webapp/server.py --new-token NAME`. In a browser that is signed in to the web app, everything works without one.\n\n**Running a script.** `POST /api/v1/scripts/NAME/runs` starts it and answers at once. Follow the run with\n`GET /api/v1/runs/ID/events`, or ask for `GET /api/v1/runs/ID` until its `status` isn't `running`.\n\n**Changing files.** A script that moves, renames or deletes files only shows a preview. If the finished run says\n`can_apply`, then `POST /api/v1/runs/ID/apply` makes the changes.\n\n**Paths** are those of the computer that runs the web app, and only the folders that it was started with can be used."
+ },
+ "servers": [
+  {
+   "url": "/api/v1",
+   "description": "The web app that shows this page"
+  },
+  {
+   "url": "http://localhost:8765/api/v1",
+   "description": "A web app on this computer"
+  }
+ ],
+ "tags": [
+  {
+   "name": "audio scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "data scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "files scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "images scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "system scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "video scripts",
+   "description": "Start one of these"
+  },
+  {
+   "name": "runs",
+   "description": "Follow, apply and stop what was started"
+  },
+  {
+   "name": "scripts",
+   "description": "What there is to run"
+  },
+  {
+   "name": "files",
+   "description": "Find the files to use"
+  },
+  {
+   "name": "session",
+   "description": "Signing in with a browser"
+  },
+  {
+   "name": "server",
+   "description": "The web app itself"
+  }
+ ],
+ "security": [
+  {
+   "token": []
+  },
+  {
+   "cookie": []
+  }
+ ],
+ "paths": {
+  "/health": {
+   "get": {
+    "tags": [
+     "server"
+    ],
+    "operationId": "health",
+    "summary": "Is it working?",
+    "security": [],
+    "description": "Needs no password, so that a program can watch the web app.",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "The answer.",
+         "properties": {
+          "status": {
+           "type": "string",
+           "description": "Always ok."
+          }
+         },
+         "required": [
+          "status"
+         ]
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/info": {
+   "get": {
+    "tags": [
+     "server"
+    ],
+    "operationId": "info",
+    "summary": "About this web app",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Info"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/metrics": {
+   "get": {
+    "tags": [
+     "server"
+    ],
+    "operationId": "metrics",
+    "summary": "Counters for Prometheus",
+    "description": "How many runs and requests there were, and how long they took. A read-only access token is enough.",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/openapi.json": {
+   "get": {
+    "tags": [
+     "server"
+    ],
+    "operationId": "description",
+    "summary": "This description",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/session": {
+   "post": {
+    "tags": [
+     "session"
+    ],
+    "operationId": "sign_in",
+    "summary": "Sign in with the password",
+    "security": [],
+    "description": "For browsers: the answer sets a cookie. Programs should use an access token instead.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "description": "What to sign in with.",
+        "properties": {
+         "password": {
+          "type": "string",
+          "description": "The password.",
+          "format": "password"
+         }
+        },
+        "required": [
+         "password"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "The session.",
+         "properties": {
+          "hours": {
+           "type": "integer",
+           "description": "How long it lasts."
+          }
+         },
+         "required": [
+          "hours"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "session"
+    ],
+    "operationId": "sign_out",
+    "summary": "Sign out",
+    "responses": {
+     "204": {
+      "description": "Done."
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts": {
+   "get": {
+    "tags": [
+     "scripts"
+    ],
+    "operationId": "list_scripts",
+    "summary": "List every script with its options",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "The scripts.",
+         "properties": {
+          "scripts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Script"
+           }
+          }
+         },
+         "required": [
+          "scripts"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/{script}": {
+   "get": {
+    "tags": [
+     "scripts"
+    ],
+    "operationId": "show_script",
+    "summary": "Describe one script",
+    "parameters": [
+     {
+      "name": "script",
+      "in": "path",
+      "required": true,
+      "description": "The name of a script.",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "clean_audio",
+        "split_audio",
+        "trim_silence",
+        "clean_table",
+        "convert_table",
+        "summarize_table",
+        "backup_folder",
+        "bulk_rename",
+        "compare_folders",
+        "find_duplicates",
+        "prune_backups",
+        "tidy_folder",
+        "verify_files",
+        "remove_photo_info",
+        "shrink_images",
+        "sort_photos",
+        "check_server",
+        "find_space",
+        "change_speed",
+        "check_videos",
+        "compress_video",
+        "extract_audio",
+        "join_videos",
+        "level_audio",
+        "preview_sheet",
+        "trim_video",
+        "video_to_gif"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Script"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/files": {
+   "post": {
+    "tags": [
+     "files"
+    ],
+    "operationId": "list_files",
+    "summary": "List a folder",
+    "description": "Leave out the path to see which folders can be used. This changes nothing. It is a POST so that the names of your folders don't end up in addresses, which are often logged.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "description": "What to list.",
+        "properties": {
+         "path": {
+          "type": "string",
+          "description": "The folder."
+         },
+         "filter": {
+          "type": "string",
+          "description": "Only names that contain this."
+         }
+        },
+        "required": []
+       },
+       "example": {
+        "path": "/home/you/Videos",
+        "filter": ".mp4"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Folder"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "list_runs",
+    "summary": "List the last runs",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "description": "The runs, the newest first.",
+         "properties": {
+          "runs": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RunSummary"
+           }
+          }
+         },
+         "required": [
+          "runs"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs/{run}": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "show_run",
+    "summary": "Show a run and its output",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "Leave out this many characters of the output.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "forget_run",
+    "summary": "Remove a finished run from the list",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "The files that it made stay.",
+    "responses": {
+     "204": {
+      "description": "Done."
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Not possible now.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs/{run}/events": {
+   "get": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "follow_run",
+    "summary": "Follow a run live",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "Leave out this many characters of the output.",
+      "schema": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    ],
+    "description": "Server-sent events. `output` has new output, `status` comes every second, and `end` is the last one. The data of each is JSON with the names of a run. `status` leaves out `options` and `command`, which stay the same.",
+    "responses": {
+     "200": {
+      "description": "The answer.",
+      "content": {
+       "text/event-stream": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs/{run}/apply": {
+   "post": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "apply_run",
+    "summary": "Make the changes of a preview",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Runs the script again with the same options, and this time for real. There is no undo.",
+    "responses": {
+     "201": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "Not possible now.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/runs/{run}/stop": {
+   "post": {
+    "tags": [
+     "runs"
+    ],
+    "operationId": "stop_run",
+    "summary": "Stop a run",
+    "parameters": [
+     {
+      "name": "run",
+      "in": "path",
+      "required": true,
+      "description": "The id of a run.",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "description": "Asks the script to stop and clean up. After a while it is ended by force.",
+    "responses": {
+     "202": {
+      "description": "The answer.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "There is no such thing.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/clean_audio/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "clean_audio",
+    "summary": "Reduce background noise, rumble and hum in recordings",
+    "description": "Reduce background noise, rumble and hum in recordings. Works on audio files and videos.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "strength": {
+          "type": "string",
+          "enum": [
+           "light",
+           "medium",
+           "strong"
+          ],
+          "description": "Strong removes more, but voices can sound watery (default: medium)",
+          "default": "medium"
+         },
+         "hum": {
+          "type": "string",
+          "enum": [
+           "50",
+           "60"
+          ],
+          "description": "Also remove mains hum: 60 in North America, 50 in most other places"
+         },
+         "low_cut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Remove rumble below this pitch; 0 keeps it, for music (default: 80)",
+          "default": 80
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/split_audio/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "split_audio",
+    "summary": "Split long recordings and audiobooks into parts",
+    "description": "Split long recordings and audiobooks into parts. Cuts fall in pauses, not in the middle of a word.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "every": {
+          "type": "string",
+          "description": "Length of each part, such as 30:00. Not together with parts or chapters."
+         },
+         "parts": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 999,
+          "description": "Split into this many parts. Not together with every or chapters."
+         },
+         "chapters": {
+          "type": "boolean",
+          "description": "One part per chapter, for audiobooks and podcasts. Not together with every or parts.",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ],
+        "every": "10:00"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/trim_silence/runs": {
+   "post": {
+    "tags": [
+     "audio scripts"
+    ],
+    "operationId": "trim_silence",
+    "summary": "Shorten long pauses in audio recordings, such as lectures, interviews and voice memos",
+    "description": "Shorten long pauses in audio recordings, such as lectures, interviews and voice memos.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "pause": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Longer pauses are cut down to this (default: 0.7)",
+          "default": 0.7
+         },
+         "threshold": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": -10,
+          "description": "What counts as quiet, such as -45 (default: chosen to suit each recording)"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Music/interview.mp3"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/clean_table/runs": {
+   "post": {
+    "tags": [
+     "data scripts"
+    ],
+    "operationId": "clean_table",
+    "summary": "Tidy up tables: remove duplicate and empty rows and stray spaces, sort them, or keep only some columns",
+    "description": "Tidy up tables: remove duplicate and empty rows and stray spaces, sort them, or keep only some columns.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "unique": {
+          "type": "string",
+          "description": "Keep only the first row for each value in this column, such as an email address"
+         },
+         "keep_duplicates": {
+          "type": "boolean",
+          "description": "Keep rows that are exactly the same",
+          "default": false
+         },
+         "sort": {
+          "type": "string",
+          "description": "Sort the rows by this column"
+         },
+         "descending": {
+          "type": "boolean",
+          "description": "Start with the highest when sorting",
+          "default": false
+         },
+         "column": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "Keep only this column; can be repeated"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Documents/contacts.csv"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/convert_table/runs": {
+   "post": {
+    "tags": [
+     "data scripts"
+    ],
+    "operationId": "convert_table",
+    "summary": "Convert tables between CSV, TSV and JSON, or into a Markdown table",
+    "description": "Convert tables between CSV, TSV and JSON, or into a Markdown table.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "to": {
+          "type": "string",
+          "enum": [
+           "csv",
+           "tsv",
+           "json",
+           "jsonl",
+           "md"
+          ],
+          "description": "Type of the result; not needed if the name of the output file shows it"
+         },
+         "numbers": {
+          "type": "boolean",
+          "description": "In JSON, write columns with only numbers as numbers (codes such as 007 stay text)",
+          "default": false
+         },
+         "separator": {
+          "type": "string",
+          "enum": [
+           "comma",
+           "semicolon",
+           "tab",
+           "bar"
+          ],
+          "description": "What goes between the columns of a CSV result (default: comma)",
+          "default": "comma"
+         },
+         "input_separator": {
+          "type": "string",
+          "enum": [
+           "comma",
+           "semicolon",
+           "tab",
+           "bar"
+          ],
+          "description": "What is between the columns of the original, if it is recognized wrongly"
+         },
+         "excel": {
+          "type": "boolean",
+          "description": "Mark a CSV result so that Excel shows accents correctly",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Documents/contacts.csv"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/summarize_table/runs": {
+   "post": {
+    "tags": [
+     "data scripts"
+    ],
+    "operationId": "summarize_table",
+    "summary": "Show what is in a table: its columns, how full they are, and their lowest, highest and most common values",
+    "description": "Show what is in a table: its columns, how full they are, and their lowest, highest and most common values.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more CSV, TSV or JSON files"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Documents/contacts.csv"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/backup_folder/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "backup_folder",
+    "summary": "Save a folder as a dated zip file",
+    "description": "Save a folder as a dated zip file. Older backups are kept.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Folder to back up"
+         },
+         "destination": {
+          "type": "string",
+          "description": "Folder to put the zip file in"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "destination"
+        ]
+       },
+       "example": {
+        "source": "/home/you/Downloads",
+        "destination": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/bulk_rename/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "bulk_rename",
+    "summary": "Rename many files with find and replace",
+    "description": "Rename many files with find and replace. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string"
+         },
+         "find": {
+          "type": "string",
+          "description": "Text to look for in each file name"
+         },
+         "replace": {
+          "type": "string",
+          "description": "Text to put in its place"
+         },
+         "regex": {
+          "type": "boolean",
+          "description": "Treat FIND as a regular expression",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder",
+         "find",
+         "replace"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads",
+        "find": "text",
+        "replace": "text"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/compare_folders/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "compare_folders",
+    "summary": "Compare two folders, such as a copy with its original, and list what is missing or different",
+    "description": "Compare two folders, such as a copy with its original, and list what is missing or different. Changes nothing.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "first": {
+          "type": "string",
+          "description": "The first folder, such as the original"
+         },
+         "second": {
+          "type": "string",
+          "description": "The folder to compare it with, such as the copy"
+         },
+         "quick": {
+          "type": "boolean",
+          "description": "Don't read files that have the same size and date in both folders",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "first",
+         "second"
+        ]
+       },
+       "example": {
+        "first": "/home/you/Downloads",
+        "second": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/find_duplicates/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "find_duplicates",
+    "summary": "List files with identical contents",
+    "description": "List files with identical contents. Never deletes anything.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string"
+         },
+         "min_size": {
+          "type": "number",
+          "description": "Ignore files smaller than this (default: 1)",
+          "default": 1
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/prune_backups/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "prune_backups",
+    "summary": "Delete old backups made by backup_folder.py, keeping some of each age",
+    "description": "Delete old backups made by backup_folder.py, keeping some of each age. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "Folder with the zip files"
+         },
+         "latest": {
+          "type": "number",
+          "description": "Always keep this many of the newest (default: 3)",
+          "default": 3
+         },
+         "daily": {
+          "type": "number",
+          "description": "Days to keep one backup for (default: 7)",
+          "default": 7
+         },
+         "weekly": {
+          "type": "number",
+          "description": "Weeks to keep one backup for (default: 4)",
+          "default": 4
+         },
+         "monthly": {
+          "type": "number",
+          "description": "Months to keep one backup for (default: 12)",
+          "default": 12
+         },
+         "name": {
+          "type": "string",
+          "description": "Only backups of the folder with this name"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/tidy_folder/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "tidy_folder",
+    "summary": "Sort loose files into subfolders by type",
+    "description": "Sort loose files into subfolders by type. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/verify_files/runs": {
+   "post": {
+    "tags": [
+     "files scripts"
+    ],
+    "operationId": "verify_files",
+    "summary": "Notice files that get damaged or disappear over the years, by comparing them with a list from the last check",
+    "description": "Notice files that get damaged or disappear over the years, by comparing them with a list from the last check.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "Folder to check, with everything in it"
+         },
+         "accept": {
+          "type": "boolean",
+          "description": "Take damaged and missing files as they are now, and stop reporting them",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/remove_photo_info/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "remove_photo_info",
+    "summary": "Remove hidden details from photos, such as where they were taken",
+    "description": "Remove hidden details from photos, such as where they were taken. The picture itself stays exactly the same.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "check": {
+          "type": "boolean",
+          "description": "Only list what is hidden in each photo",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/shrink_images/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "shrink_images",
+    "summary": "Make pictures smaller for the web or email, and convert between JPEG, PNG and WebP",
+    "description": "Make pictures smaller for the web or email, and convert between JPEG, PNG and WebP.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "max_size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65500,
+          "description": "Longest side; smaller pictures keep their size, and 0 keeps all sizes (default: 2000)",
+          "default": 2000
+         },
+         "quality": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 95,
+          "description": "For JPEG and WebP; lower is smaller (default: 82)",
+          "default": 82
+         },
+         "format": {
+          "type": "string",
+          "enum": [
+           "jpg",
+           "png",
+           "webp"
+          ],
+          "description": "Convert to this type (default: keep)"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Pictures/photo.jpg"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/sort_photos/runs": {
+   "post": {
+    "tags": [
+     "images scripts"
+    ],
+    "operationId": "sort_photos",
+    "summary": "Sort photos into folders by the date they were taken",
+    "description": "Sort photos into folders by the date they were taken. Shows a preview unless --apply is given. Here it always shows a preview first, which you can then apply.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "source": {
+          "type": "string",
+          "description": "Folder with photos; subfolders are included"
+         },
+         "destination": {
+          "type": "string",
+          "description": "Folder to sort them into; can be the same one"
+         },
+         "by": {
+          "type": "string",
+          "enum": [
+           "year",
+           "month",
+           "day"
+          ],
+          "description": "Year: 2021, month: 2021/2021-03, day: 2021/2021-03-04 (default: month)",
+          "default": "month"
+         },
+         "copy": {
+          "type": "boolean",
+          "description": "Copy instead of move, such as from a camera card",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "destination"
+        ]
+       },
+       "example": {
+        "source": "/home/you/Pictures",
+        "destination": "/home/you/Pictures"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/check_server/runs": {
+   "post": {
+    "tags": [
+     "system scripts"
+    ],
+    "operationId": "check_server",
+    "summary": "Check a Linux server for common problems: full disks, low memory, high load, failed services, needed restarts",
+    "description": "Check a Linux server for common problems: full disks, low memory, high load, failed services, needed restarts.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "disk": {
+          "type": "number",
+          "description": "A disk this full is a problem (default: 85)",
+          "default": 85
+         },
+         "memory": {
+          "type": "number",
+          "description": "This much memory or swap in use is a problem (default: 90)",
+          "default": 90
+         },
+         "load": {
+          "type": "number",
+          "description": "This much load per processor core for 15 minutes is a problem (default: 1.5)",
+          "default": 1.5
+         },
+         "service": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "A service that must be running, such as nginx; can be repeated"
+         },
+         "ignore_restart": {
+          "type": "boolean",
+          "description": "Don't count a needed restart as a problem",
+          "default": false
+         },
+         "quiet": {
+          "type": "boolean",
+          "description": "Print only problems, so cron sends mail only then",
+          "default": false
+         }
+        },
+        "additionalProperties": false
+       },
+       "example": {}
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/find_space/runs": {
+   "post": {
+    "tags": [
+     "system scripts"
+    ],
+    "operationId": "find_space",
+    "summary": "Show what fills a disk: the biggest folders and files, and deleted files that still take up space",
+    "description": "Show what fills a disk: the biggest folders and files, and deleted files that still take up space. Use sudo to include what other users have.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "folder": {
+          "type": "string",
+          "description": "Where to look; other disks mounted inside it are left out (default: /)"
+         },
+         "top": {
+          "type": "number",
+          "description": "How many of each to show (default: 15)",
+          "default": 15
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "folder"
+        ]
+       },
+       "example": {
+        "folder": "/home/you/Downloads"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/change_speed/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "change_speed",
+    "summary": "Speed up or slow down videos",
+    "description": "Speed up or slow down videos. Voices keep their normal pitch.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "speed": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 100,
+          "description": "2 is twice as fast, 0.5 is half speed"
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "mute": {
+          "type": "boolean",
+          "description": "Drop the sound, such as for a time-lapse",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "speed",
+         "inputs"
+        ]
+       },
+       "example": {
+        "speed": 2,
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/check_videos/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "check_videos",
+    "summary": "Find damaged or cut-off videos by playing them through without showing them",
+    "description": "Find damaged or cut-off videos by playing them through without showing them. Changes nothing.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "paths": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Videos, or folders to look through"
+         },
+         "quick": {
+          "type": "boolean",
+          "description": "Only play the last 10 seconds; finds cut-off files, not damage in the middle",
+          "default": false
+         },
+         "all": {
+          "type": "boolean",
+          "description": "Also list the videos that are fine",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "paths"
+        ]
+       },
+       "example": {
+        "paths": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/compress_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "compress_video",
+    "summary": "Make videos smaller, by quality or to fit a size in MB",
+    "description": "Make videos smaller, by quality or to fit a size in MB.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "quality": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ],
+          "description": "Default: medium. Not together with target_mb.",
+          "default": "medium"
+         },
+         "target_mb": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1000000.0,
+          "description": "Make the file fit under this size. Not together with quality."
+         },
+         "size": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 4320,
+          "description": "Shrink the picture so its shorter side is at most this, such as 720"
+         },
+         "codec": {
+          "type": "string",
+          "enum": [
+           "h264",
+           "h265"
+          ],
+          "description": "H265 is smaller but slower, and old devices can't play it (default: h264)",
+          "default": "h264"
+         },
+         "preset": {
+          "type": "string",
+          "enum": [
+           "veryfast",
+           "fast",
+           "medium",
+           "slow",
+           "veryslow"
+          ],
+          "description": "Slower makes smaller files (default: medium)",
+          "default": "medium"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/extract_audio/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "extract_audio",
+    "summary": "Save the sound of videos as audio files",
+    "description": "Save the sound of videos as audio files.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "format": {
+          "type": "string",
+          "enum": [
+           "mp3",
+           "m4a",
+           "opus",
+           "flac",
+           "wav",
+           "original"
+          ],
+          "description": "Original copies the sound without quality loss (default: mp3)",
+          "default": "mp3"
+         },
+         "track": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99,
+          "description": "Which audio track (default: 1)",
+          "default": 1
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/join_videos/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "join_videos",
+    "summary": "Join videos end to end, even if their sizes and formats differ",
+    "description": "Join videos end to end, even if their sizes and formats differ. The first video sets the size and frame rate.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Videos, in order"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file (default: beside the first video)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/level_audio/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "level_audio",
+    "summary": "Even out loud and quiet sound in videos",
+    "description": "Even out loud and quiet sound in videos. The picture is copied untouched.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "strength": {
+          "type": "string",
+          "enum": [
+           "light",
+           "medium",
+           "strong"
+          ],
+          "description": "Strong suits late-night listening (default: medium)",
+          "default": "medium"
+         },
+         "loudness": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": -8,
+          "description": "Overall volume; higher is louder (default: -16, broadcast TV is about -23)",
+          "default": -16
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/preview_sheet/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "preview_sheet",
+    "summary": "Make one picture with frames from across a video, to see what is in it",
+    "description": "Make one picture with frames from across a video, to see what is in it. Prints the time of every frame, for trim_video.py.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Default: 4",
+          "default": 4
+         },
+         "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Default: 4",
+          "default": 4
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 1920,
+          "description": "Width of each frame (default: 320)",
+          "default": 320
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/trim_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "trim_video",
+    "summary": "Cut a part out of a video",
+    "description": "Cut a part out of a video.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "input": {
+          "type": "string"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "start": {
+          "type": "string",
+          "description": "Where to begin, such as 1:30"
+         },
+         "end": {
+          "type": "string",
+          "description": "Where to stop, such as 2:45"
+         },
+         "exact": {
+          "type": "boolean",
+          "description": "Cut at the exact frame. Slower, because it encodes again. Without it, the cut is instant and lossless but can begin a few seconds early",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "input"
+        ]
+       },
+       "example": {
+        "input": "/home/you/Videos/talk.mp4"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/video_to_gif/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "video_to_gif",
+    "summary": "Turn a video, or part of one, into a GIF",
+    "description": "Turn a video, or part of one, into a GIF.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "start": {
+          "type": "string",
+          "description": "Where to begin, such as 1:30"
+         },
+         "end": {
+          "type": "string",
+          "description": "Where to stop, such as 1:35"
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 4096,
+          "description": "Most pixels wide (default: 480)",
+          "default": 480
+         },
+         "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Frames per second (default: 12)",
+          "default": 12
+         },
+         "max_mb": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1000,
+          "description": "Shrink the GIF until it is under this size"
+         },
+         "lossy": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Squeeze harder with gifsicle; 30 is mild, 100 is strong"
+         },
+         "loop": {
+          "type": "string",
+          "enum": [
+           "forever",
+           "once"
+          ],
+          "default": "forever"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Problem": {
+    "type": "object",
+    "description": "Why a request was refused, as in RFC 9457.",
+    "properties": {
+     "type": {
+      "type": "string",
+      "description": "Always about:blank."
+     },
+     "title": {
+      "type": "string",
+      "description": "What the status means."
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "What is wrong, for people."
+     },
+     "request_id": {
+      "type": "string",
+      "description": "Finds the request in the log."
+     }
+    },
+    "required": [
+     "type",
+     "title",
+     "status",
+     "detail",
+     "request_id"
+    ]
+   },
+   "RunSummary": {
+    "type": "object",
+    "description": "A run, without its output.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Identifies the run."
+     },
+     "script": {
+      "type": "string",
+      "description": "The name of the script."
+     },
+     "status": {
+      "type": "string",
+      "description": "How it is going. failed also covers a script that found a problem, such as a damaged video.",
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "stopped"
+      ]
+     },
+     "started": {
+      "type": "string",
+      "description": "When it started, in UTC.",
+      "format": "date-time"
+     },
+     "seconds": {
+      "type": "number",
+      "description": "How long it took, or how long it has been running."
+     },
+     "applies": {
+      "type": "boolean",
+      "description": "Whether this run makes the changes that a preview showed."
+     }
+    },
+    "required": [
+     "id",
+     "script",
+     "status",
+     "started",
+     "seconds",
+     "applies"
+    ]
+   },
+   "Run": {
+    "type": "object",
+    "description": "One run of a script.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Identifies the run."
+     },
+     "script": {
+      "type": "string",
+      "description": "The name of the script."
+     },
+     "status": {
+      "type": "string",
+      "description": "How it is going. failed also covers a script that found a problem, such as a damaged video.",
+      "enum": [
+       "running",
+       "done",
+       "failed",
+       "stopped"
+      ]
+     },
+     "started": {
+      "type": "string",
+      "description": "When it started, in UTC.",
+      "format": "date-time"
+     },
+     "seconds": {
+      "type": "number",
+      "description": "How long it took, or how long it has been running."
+     },
+     "applies": {
+      "type": "boolean",
+      "description": "Whether this run makes the changes that a preview showed."
+     },
+     "exit_code": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "0 if all went well, and null while it is running."
+     },
+     "options": {
+      "type": "object",
+      "description": "What the script was started with."
+     },
+     "command": {
+      "type": "string",
+      "description": "What to type in a terminal to do the same."
+     },
+     "applied_by": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The run that made the changes of this preview."
+     },
+     "can_apply": {
+      "type": "boolean",
+      "description": "Whether this was a preview with changes that can now be made."
+     },
+     "output": {
+      "type": "string",
+      "description": "What the script printed, from the character that was asked for."
+     },
+     "length": {
+      "type": "integer",
+      "description": "Length of the whole output in characters. Use it as `from` next time."
+     }
+    },
+    "required": [
+     "id",
+     "script",
+     "status",
+     "started",
+     "seconds",
+     "applies",
+     "exit_code",
+     "options",
+     "command",
+     "applied_by",
+     "can_apply",
+     "output",
+     "length"
+    ]
+   },
+   "Option": {
+    "type": "object",
+    "description": "One option of a script.",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Its name in a request."
+     },
+     "flag": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Its name on the command line, or null if it has none there."
+     },
+     "kind": {
+      "type": "string",
+      "description": "What sort of value it takes.",
+      "enum": [
+       "flag",
+       "choice",
+       "number",
+       "time",
+       "text",
+       "file",
+       "folder",
+       "new_folder",
+       "any",
+       "save"
+      ]
+     },
+     "many": {
+      "type": "boolean",
+      "description": "Whether it takes a list."
+     },
+     "repeat": {
+      "type": "boolean",
+      "description": "Whether it is an option that can be repeated, which also takes a list."
+     },
+     "required": {
+      "type": "boolean"
+     },
+     "default": {
+      "description": "What happens without it."
+     },
+     "choices": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "hint": {
+      "type": "string",
+      "description": "What to call the value."
+     },
+     "help": {
+      "type": "string",
+      "description": "What it does."
+     },
+     "min": {
+      "type": "number"
+     },
+     "max": {
+      "type": "number"
+     },
+     "whole": {
+      "type": "boolean"
+     },
+     "group": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Only one option of each group can be used."
+     },
+     "group_required": {
+      "type": "boolean",
+      "description": "Whether one of the group is needed."
+     }
+    },
+    "required": [
+     "name",
+     "kind",
+     "required"
+    ]
+   },
+   "Script": {
+    "type": "object",
+    "description": "A script.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Its name."
+     },
+     "category": {
+      "type": "string",
+      "description": "Its folder."
+     },
+     "summary": {
+      "type": "string",
+      "description": "What it does."
+     },
+     "note": {
+      "type": "string",
+      "description": "More about it, or nothing."
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Option"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "category",
+     "summary",
+     "note",
+     "options"
+    ]
+   },
+   "Folder": {
+    "type": "object",
+    "description": "What is in a folder.",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "The folder, or nothing for the list of folders that can be used."
+     },
+     "parent": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The folder above it. Empty means the list of folders, and null means there is none."
+     },
+     "cut": {
+      "type": "boolean",
+      "description": "Whether there is more than fits. Use a filter to find the rest."
+     },
+     "entries": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "description": "A file or a folder.",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "Its name."
+        },
+        "path": {
+         "type": "string",
+         "description": "Its whole path."
+        },
+        "folder": {
+         "type": "boolean"
+        },
+        "size": {
+         "type": "integer",
+         "description": "In bytes."
+        },
+        "changed": {
+         "type": "number",
+         "description": "In seconds since 1970."
+        }
+       },
+       "required": [
+        "name",
+        "path",
+        "folder"
+       ]
+      }
+     }
+    },
+    "required": [
+     "path",
+     "parent",
+     "cut",
+     "entries"
+    ]
+   },
+   "Info": {
+    "type": "object",
+    "description": "About this web app.",
+    "properties": {
+     "version": {
+      "type": "string",
+      "description": "Of the scripts."
+     },
+     "computer": {
+      "type": "string",
+      "description": "The name of the computer."
+     },
+     "most_running": {
+      "type": "integer",
+      "description": "How many scripts can run at the same time."
+     },
+     "folders": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "What the scripts may use."
+     },
+     "read_only": {
+      "type": "boolean",
+      "description": "Whether your access token can only read."
+     }
+    },
+    "required": [
+     "version",
+     "computer",
+     "most_running",
+     "folders",
+     "read_only"
+    ]
+   }
+  },
+  "securitySchemes": {
+   "token": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "An access token, made with --new-token."
+   },
+   "cookie": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "helpful_scripts_8765",
+    "description": "What a browser gets by signing in. The number is the port."
+   }
+  }
+ }
+}

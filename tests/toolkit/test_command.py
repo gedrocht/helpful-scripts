@@ -69,6 +69,9 @@ class CatalogTest(CommandTest):
         self.assertEqual({script.name for script in catalog.scripts() if script.previews},
                          {"bulk_rename", "tidy_folder", "prune_backups", "sort_photos"})
 
+    def test_version(self):
+        self.assertRegex(self.helpful("--version"), r"^helpful scripts \d+\.\d+\.\d+\n$")
+
     def test_shows_the_page(self):
         self.assertTrue(self.helpful("docs", "tidy_folder").startswith("# tidy_folder.py"))
 

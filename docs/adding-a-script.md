@@ -19,7 +19,7 @@ A file script uses `files_common.py`. `folder_argument` refuses empty names, `sa
 
 ## In the helpful command and the web app
 
-A new script appears in [the helpful command](command.md) and [the web app](web-app.md) by itself. Don't give it the name of a command, such as `list`. For an option that takes a file or folder, use `Path`, `path_argument` or `folder_argument` as its type, so that the web app checks the path. A preview has to end with a line that starts with `Preview only:` and the number of changes.
+A new script appears in [the helpful command](command.md), [the web app](web-app.md) and [the API](api.md) by itself. Run `python3 webapp/openapi.py` afterwards, and after changing options, to bring the files for Swagger and Postman up to date. Don't give it the name of a command, such as `list`. For an option that takes a file or folder, use `Path`, `path_argument` or `folder_argument` as its type, so that the web app checks the path. A preview has to end with a line that starts with `Preview only:` and the number of changes.
 
 ## Documentation
 

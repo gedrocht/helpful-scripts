@@ -6,4 +6,5 @@
 - `helpful.py` and `toolkit/` run the scripts from the outside. Scripts never import them, so that each one also works alone.
 - The website is built from `docs/` and the docstrings by `website/build.py`. See [docs/website.md](docs/website.md) before adding a page that isn't about one script.
 - The web app in `webapp/` can be reached from the network. Read [docs/web-app.md](docs/web-app.md) before changing it, and keep every path going through `Folders.check`.
+- The web page only uses the API. Describe a change to the API in `webapp/openapi.py`, and run `python3 webapp/openapi.py` after it and after changing a script's options. See [docs/api.md](docs/api.md).
 - Run `python3 -m unittest discover` before you push.

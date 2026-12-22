@@ -22,8 +22,9 @@ const CHOICES = {mp3: "MP3", m4a: "M4A", flac: "FLAC", wav: "WAV", jpg: "JPEG", 
   h264: "H.264", h265: "H.265", veryfast: "Very fast", veryslow: "Very slow"};
 const STATES = {running: "Running", done: "Finished", failed: "Finished with a problem", stopped: "Stopped"};
 const OLD_PREVIEW = "You changed the options after this preview. Preview again to apply them.";
-let state = null; // what /api/state says
-let timer = 0; // for the run that is being shown
+const API = "/api/v1";
+let state = null; // the scripts, and what the API says about itself
+let live = null; // the connection that brings the output of the run that is being shown
 let shown = 0; // counts pages, so that a late answer doesn't draw over a newer page
 
 // --- Helpers ---
@@ -63,21 +64,22 @@ function bytes(size) {
   return `${size.toFixed(1)} TB`;
 }
 
-async function call(path, data) {
-  const options = data && {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)};
+// Asks the API for something. With data it is a POST, unless method says otherwise.
+async function call(path, data, method = data ? "POST" : "GET") {
+  const options = data ? {method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)} : {method};
   let response, answer;
   try {
-    response = await fetch(path, options);
-    answer = await response.json();
+    response = await fetch(API + path, options);
+    answer = response.status === 204 ? null : await response.json();
   } catch {
     throw new Error("The web app doesn't answer. Is it still running?");
   }
   if (response.status === 401) {
-    clearTimeout(timer);
+    live?.close();
     chooser.close();
     showDoor();
   }
-  if (!response.ok) throw new Error(answer.error);
+  if (!response.ok) throw new Error(answer.detail);
   return answer;
 }
 
@@ -94,7 +96,7 @@ function showDoor() {
     button.disabled = true;
     problem.textContent = "";
     try {
-      await call("/api/sign-in", {password: password.value});
+      await call("/session", {password: password.value});
       await start();
     } catch (error) {
       problem.textContent = error.message;
@@ -138,9 +140,10 @@ function frame(...content) {
     el("div", {className: "rest"}, el("div", {className: "find"}, find), groups,
       el("div", {className: "foot"}, link("#/runs", "Recent runs"),
         el("button", {className: "plain", onclick: async () => {
-          await call("/api/sign-out", {}).catch(() => {});
+          await call("/session", null, "DELETE").catch(() => {});
           showDoor();
-        }}, "Sign out"))));
+        }}, "Sign out"),
+        el("p", {className: "soft"}, `Version ${state.version}. `, el("a", {href: "/api/docs"}, "API")))));
   const place = app.querySelector(".side")?.scrollTop || 0;
   app.replaceChildren(el("div", {className: "shell"}, side, el("main", {}, ...content)));
   side.scrollTop = place;
@@ -209,6 +212,8 @@ function makeField(option) {
     field.node = wrap(box);
   }
   field.get = () => {
+    // Anything that isn't a number goes to the script as it is, because its own message explains the mistake.
+    if (option.kind === "number" && /^\s*-?\d+(\.\d+)?\s*$/.test(box.value)) return Number(box.value);
     if (option.repeat) {
       const parts = box.value.split(/[\s,]+/).filter(Boolean);
       return parts.length ? parts : undefined;
@@ -314,7 +319,7 @@ function showScript(script, values = {}, job = null) {
     const old = output.dataset.old;
     delete output.dataset.old;
     try {
-      const run = await call("/api/jobs", {script: script.id, values: filled});
+      const run = await call(`/scripts/${script.id}/runs`, filled);
       if (page === shown) {
         watch(run);
         output.scrollIntoView({block: "nearest"});
@@ -339,9 +344,9 @@ function showScript(script, values = {}, job = null) {
 // --- The output of a run ---
 
 function showRun(box, job, watch) {
-  clearTimeout(timer);
+  live?.close();
   const page = shown;
-  const text = el("pre", {className: "output", tabIndex: 0}, job.text);
+  const text = el("pre", {className: "output", tabIndex: 0}, job.output);
   const dot = el("span", {className: "dot"});
   const words = el("strong", {role: "status"});
   const time = el("span", {className: "soft"});
@@ -349,10 +354,14 @@ function showRun(box, job, watch) {
   const stop = el("button", {onclick: async () => {
     stop.disabled = true;
     stop.textContent = "Stopping";
-    await call(`/api/jobs/${job.id}/stop`, {}).catch((error) => { problem.textContent = error.message; });
+    await call(`/runs/${job.id}/stop`, {}).catch((error) => {
+      problem.textContent = error.message;
+      stop.disabled = false;
+      stop.textContent = "Stop";
+    });
   }}, "Stop");
   const next = el("div");
-  let length = job.length;
+  let over = false;
 
   const draw = (now) => {
     dot.className = `dot ${now.status}`;
@@ -365,49 +374,100 @@ function showRun(box, job, watch) {
       const button = el("button", {className: "main", onclick: async () => {
         button.disabled = true;
         try {
-          const run = await call(`/api/jobs/${job.id}/apply`, {});
+          const run = await call(`/runs/${job.id}/apply`, {});
           if (page === shown) watch(run);
         } catch (error) {
           problem.textContent = error.message;
+          button.disabled = false; // such as when too many scripts are running just now
         }
       }}, "Apply these changes");
       next.replaceChildren(el("div", {className: "apply"},
         el("p", {}, "This was a preview. Applying it changes the real files, and there is no undo."), el("div", {}, button)));
     }
   };
-  const again = async () => {
-    try {
-      const now = await call(`/api/jobs/${job.id}?from=${length}`);
-      if (page !== shown || !text.isConnected) return;
-      const atEnd = text.scrollHeight - text.scrollTop - text.clientHeight < 40;
-      text.append(now.text);
-      length = now.length;
-      if (atEnd) text.scrollTop = text.scrollHeight;
+  const follow = () => {
+    live?.close();
+    if (page !== shown || !text.isConnected || document.hidden || over) return;
+    const events = new EventSource(`${API}/runs/${job.id}/events?from=${job.length}`);
+    live = events;
+    const listen = (kind, action) => events.addEventListener(kind, (event) => {
+      if (page !== shown || !text.isConnected) {
+        events.close();
+        return;
+      }
       problem.textContent = "";
+      action(JSON.parse(event.data));
+    });
+    listen("output", (now) => {
+      const atEnd = text.scrollHeight - text.scrollTop - text.clientHeight < 40;
+      text.append(now.output);
+      job.length = now.length;
+      if (atEnd) text.scrollTop = text.scrollHeight;
+    });
+    listen("status", draw);
+    listen("end", (now) => {
+      over = true;
+      events.close();
       draw(now);
-      if (now.status === "running") timer = setTimeout(again, 700);
-    } catch (error) {
-      if (page !== shown || !text.isConnected) return;
-      problem.textContent = error.message;
-      timer = setTimeout(again, 4000);
-    }
+    });
+    // The browser connects again by itself, and goes on where it was. It gives up only if the server refuses.
+    const current = () => page === shown && text.isConnected && live === events;
+    events.onerror = async () => {
+      if (!current()) {
+        events.close();
+        return;
+      }
+      if (events.readyState !== EventSource.CLOSED) {
+        problem.textContent = "The connection was lost. Trying again.";
+        return;
+      }
+      try {
+        const now = await call(`/runs/${job.id}`); // which says why, or shows the way in
+        if (!current()) return;
+        text.textContent = now.output;
+        Object.assign(job, now);
+        over = now.status !== "running";
+        draw(now);
+        if (!over) setTimeout(() => current() && follow(), 4000);
+      } catch (error) {
+        if (!current()) return;
+        problem.textContent = error.message;
+        setTimeout(() => current() && events.onerror(), 4000);
+      }
+    };
   };
   box.replaceChildren(el("div", {className: "state"}, dot, words, time, stop), problem, text, next,
-    el("details", {}, el("summary", {}, "The same as a command"), el("pre", {}, job.command)));
+    el("details", {}, el("summary", {}, "The same as a command"), el("pre", {}, job.command)),
+    // Unlike el, this would write out a null.
+    ...job.applies ? [] : [el("details", {}, el("summary", {}, "The same with the API"), el("pre", {}, asRequest(job)))]);
   draw(job);
-  if (job.status === "running") timer = setTimeout(again, 300);
+  if (job.status !== "running") return;
+  follow();
+  // A browser opens only 6 connections to one address, for all tabs together. Tabs that nobody sees must not keep them.
+  const look = () => {
+    if (page !== shown || !text.isConnected) document.removeEventListener("visibilitychange", look);
+    else follow(); // which only closes the connection if the tab is hidden now
+  };
+  document.addEventListener("visibilitychange", look);
+}
+
+// How to start this from a terminal, for people who want to write a program that does it.
+function asRequest(job) {
+  const body = JSON.stringify(job.options).replaceAll("'", "'\\''");
+  return `curl ${location.origin}${API}/scripts/${job.script}/runs \\\n  -H "Authorization: Bearer $TOKEN" \\\n`
+    + `  -H "Content-Type: application/json" \\\n  -d '${body}'`;
 }
 
 async function showRuns() {
   document.title = "Recent runs · Helpful scripts";
   const page = shown;
-  const {jobs} = await call("/api/jobs");
+  const {runs: jobs} = await call("/runs");
   if (page !== shown) return;
   const rows = jobs.map((job) => el("tr", {},
     el("td", {}, el("a", {href: `#/runs/${job.id}`}, title(job.script)),
       scriptById(job.script).options.some((option) => option.name === "apply") ? job.applies ? ", applied" : ", preview" : null),
     el("td", {}, el("span", {className: "state"}, el("span", {className: `dot ${job.status}`}), STATES[job.status])),
-    el("td", {className: "soft"}, new Date(job.started * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})),
+    el("td", {className: "soft"}, new Date(job.started).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})),
     el("td", {className: "soft"}, duration(job.seconds))));
   frame(el("header", {}, el("h1", {}, "Recent runs"),
     el("p", {className: "soft"}, jobs.length ? "They are forgotten when the web app restarts." : "Nothing has run yet. Choose a script to start.")),
@@ -482,7 +542,7 @@ function choose(option, near) {
     const search = async () => {
       const [path, words] = [place, filter.value];
       try {
-        const answer = await call("/api/files", {path, filter: words});
+        const answer = await call("/files", {path, filter: words});
         if (path !== place || words !== filter.value) return; // a newer search or folder is on its way
         entries = answer.entries;
         count(answer);
@@ -493,7 +553,7 @@ function choose(option, near) {
     };
     const open = async (path) => {
       try {
-        const answer = await call("/api/files", {path});
+        const answer = await call("/files", {path});
         clearTimeout(wait);
         place = answer.path;
         entries = answer.entries;
@@ -535,15 +595,15 @@ let remembered = "";
 
 async function show() {
   if (!state) return;
-  clearTimeout(timer);
+  live?.close();
   shown++;
   const page = shown;
   if (chooser.open) chooser.close();
   const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
   try {
     if (name === "runs" && id) {
-      const job = await call(`/api/jobs/${id}`);
-      if (page === shown) showScript(scriptById(job.script), job.values, job);
+      const job = await call(`/runs/${id}`);
+      if (page === shown) showScript(scriptById(job.script), job.options, job);
     } else if (name === "runs") await showRuns();
     else if (scriptById(name)) showScript(scriptById(name));
     else showStart();
@@ -554,7 +614,8 @@ async function show() {
 }
 
 async function start() {
-  state = await call("/api/state");
+  const [info, {scripts}] = await Promise.all([call("/info"), call("/scripts")]);
+  state = {...info, scripts};
   await show();
 }
 

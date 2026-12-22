@@ -10,7 +10,7 @@ This page is the map for anyone who wants to change the scripts, or is curious h
 | `helpful.py` | [The helpful command](command.md), which only reads what was typed and passes it on. `helpful.cmd` starts it on Windows. |
 | `toolkit/` | What that command does: finding and starting scripts, [jobs](jobs.md), and checking and installing |
 | `tests/` | Tests that run the scripts and check the results. It has the same folders as `scripts/`. |
-| `webapp/` | [The web app](web-app.md), which runs the scripts from a browser |
+| `webapp/` | [The web app](web-app.md), which runs the scripts from a browser, and [its API](api.md) |
 | `docs/` | This documentation, as text files. It has the same folders too. |
 | `website/` | The program that turns `docs/` into this website |
 | `.github/` | The checks that GitHub runs on every change |
@@ -35,7 +35,7 @@ The scripts know nothing about the `helpful` command, the jobs or the web app. T
 
 - **`helpful`** reads the name and the first line of every file in `scripts/`. When it runs a script, the script takes its place completely, so exit codes and Ctrl+C work as always.
 - **Jobs** can start only these scripts, never another program. `helpful job check` asks a script for its options in the same way as the web app, with `find_parser` in `webapp/describe.py`.
-- **The web app** checks every path first, because it can be reached from the network. Jobs don't, because whoever can write a job can already do everything that it does.
+- **The web app** is a page on top of [an API](api.md). That checks every path first, because it can be reached from the network. Jobs don't, because whoever can write a job can already do everything that it does.
 
 ## Two patterns
 

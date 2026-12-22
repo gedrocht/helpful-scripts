@@ -1,6 +1,7 @@
 # Only for working on the scripts and the website. Running the scripts needs none of this, except Pillow for shrink_images.py.
 coverage==7.18.0
 markdown==3.10.3
+openapi-spec-validator==0.9.0
 pillow==13.0.0
 playwright==1.66.1
 pygments==2.21.0

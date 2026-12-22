@@ -17,7 +17,7 @@ python3 helpful.py install               # from now on, "helpful" works from any
 - [The helpful command](docs/command.md) explains the rest of what it can do.
 - [Jobs](docs/jobs.md) run several scripts in order, by hand or every night: a backup, then deleting old backups, then checking the server.
 
-To run the scripts from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md).
+To run the scripts from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md). Your own programs can use [its API](docs/api.md), which comes with a Swagger page and a Postman collection.
 
 ## The scripts
 
