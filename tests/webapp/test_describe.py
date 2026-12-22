@@ -37,17 +37,19 @@ class DescribeTest(unittest.TestCase):
         # The web app checks paths, but passes text on as it is. If a new option fails this test and it takes a file or
         # folder, teach describe.kind_of about it. Add it here only if it is really just text.
         self.assertEqual(self.kinds("text"), {"bulk_rename.find", "bulk_rename.replace", "prune_backups.name",
-                                              "check_server.service"})
+                                              "check_server.service", "clean_table.unique", "clean_table.sort",
+                                              "clean_table.column"})
 
     def test_paths_are_recognized(self):
         self.assertEqual(self.kinds("folder", "new_folder", "any"), {
             "backup_folder.source", "backup_folder.destination", "bulk_rename.folder", "find_duplicates.folder",
             "prune_backups.folder", "tidy_folder.folder", "sort_photos.source", "sort_photos.destination",
-            "find_space.folder", "check_videos.paths"})
+            "find_space.folder", "check_videos.paths", "compare_folders.first",
+            "compare_folders.second", "verify_files.folder"})
         with_output = {name for name, script in self.scripts.items()
                        if any(option["name"] == "output" for option in script["options"])}
         self.assertEqual(self.kinds("save"), {f"{name}.output" for name in with_output})
-        self.assertEqual({name.split(".")[0] for name in self.kinds("file")}, with_output)
+        self.assertEqual({name.split(".")[0] for name in self.kinds("file")}, {*with_output, "summarize_table"})
 
     def test_details_of_options(self):
         fps = self.option("video_to_gif", "fps")

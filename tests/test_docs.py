@@ -57,7 +57,7 @@ class DocsTest(unittest.TestCase):
                         self.assertIn(anchor, map(slug, re.findall(r"^#+ (.+)$", read(target), re.M)))
 
     def test_every_function_has_a_docstring(self):
-        for path in [*MODULES, *(ROOT / "webapp").glob("*.py")]:
+        for path in [*MODULES, *(ROOT / "webapp").glob("*.py"), *(ROOT / "toolkit").glob("*.py"), ROOT / "helpful.py"]:
             tree = ast.parse(read(path))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             for parent in [tree, *classes]:

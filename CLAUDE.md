@@ -3,6 +3,7 @@
 - Every change comes with its tests and documentation. Follow [docs/adding-a-script.md](docs/adding-a-script.md) for new scripts, and update the script's page in `docs/` when its options or behavior change.
 - Scripts must run on Ubuntu 20.04 with its own Python 3.8 and ffmpeg 4.2, and use only the standard library. The exception is `shrink_images.py`, which needs Pillow 7.0 (`python3-pil`).
 - Read [docs/video-common.md](docs/video-common.md) before changing a video script. It lists code that looks unnecessary but works around ffmpeg 4.2 problems.
+- `helpful.py` and `toolkit/` run the scripts from the outside. Scripts never import them, so that each one also works alone.
 - The website is built from `docs/` and the docstrings by `website/build.py`. See [docs/website.md](docs/website.md) before adding a page that isn't about one script.
 - The web app in `webapp/` can be reached from the network. Read [docs/web-app.md](docs/web-app.md) before changing it, and keep every path going through `Folders.check`.
 - Run `python3 -m unittest discover` before you push.

@@ -22,7 +22,7 @@ def stop_at_parsing(parser, *_args, **_options):
 
 def find_parser(path):
     """Return the ArgumentParser that a script makes."""
-    original, search = argparse.ArgumentParser.parse_args, list(sys.path)
+    original, search, loaded = argparse.ArgumentParser.parse_args, list(sys.path), set(sys.modules)
     argparse.ArgumentParser.parse_args = stop_at_parsing
     sys.path.insert(0, str(path.parent))  # where a script finds its shared code when it is run normally
     try:
@@ -32,6 +32,10 @@ def find_parser(path):
     finally:
         argparse.ArgumentParser.parse_args = original
         sys.path[:] = search
+        # Shared code adds folders to the path when it is loaded, so the next script has to load it again.
+        for name in set(sys.modules) - loaded:
+            if name.endswith("_common"):
+                del sys.modules[name]
     raise RuntimeError(f"{path} doesn't use argparse")
 
 

@@ -17,7 +17,7 @@ CODE = "https://github.com/gedrocht/helpful-scripts/blob/main/"
 NAME = "Helpful scripts"
 
 # The pages that aren't about one script, in the order of the menu.
-MANUAL = ["getting-started", "web-app", "troubleshooting", "glossary"]
+MANUAL = ["getting-started", "command", "jobs", "web-app", "troubleshooting", "glossary"]
 TECHNICAL = ["how-it-works", "video-common", "adding-a-script", "testing", "website"]
 # These two become the start page.
 START = ["README", "overview"]
@@ -27,6 +27,7 @@ CATEGORIES = {
     "video": ("Video", "Convert, cut, join and check"),
     "audio": ("Audio", "Clean up and split recordings"),
     "images": ("Images", "Shrink, sort and protect photos"),
+    "data": ("Data", "Convert, clean and sum up tables"),
     "system": ("System", "See what is wrong with a server"),
 }
 
@@ -132,7 +133,7 @@ def menu(scripts, titles, current, base):
           for category, entries in scripts.items()),
         "<h2>Technical</h2>", f"<ul>{''.join(pages(TECHNICAL))}</ul>",
         group("Code reference", [link(f"code/{category}.html", CATEGORIES[category][0]) for category in scripts]
-              + [link("code/web-app.html", "Web app")]),
+              + [link("code/toolkit.html", "The helpful command"), link("code/web-app.html", "Web app")]),
     ])
 
 
@@ -181,6 +182,7 @@ def build(output):
     for category in scripts:
         pages[f"code/{category}.html"] = code_reference(CATEGORIES[category][0].lower(), f"scripts/{category}")
     pages["code/web-app.html"] = code_reference("web app", "webapp")
+    pages["code/toolkit.html"] = code_reference("the helpful command", "toolkit")
 
     rendered = {url: render(text) for url, text in pages.items()}
     titles = {url: title for url, (title, _, _) in rendered.items()}

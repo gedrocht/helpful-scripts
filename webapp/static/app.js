@@ -3,7 +3,7 @@
 
 const app = document.getElementById("app");
 const chooser = document.getElementById("chooser");
-const CATEGORIES = {files: "Files", video: "Video", audio: "Audio", images: "Images", system: "System"};
+const CATEGORIES = {files: "Files", video: "Video", audio: "Audio", images: "Images", data: "Data", system: "System"};
 const PATHS = ["file", "folder", "new_folder", "any", "save"];
 const NAMES = {
   inputs: "Files", input: "File", paths: "Videos or folders", output: "Save as", overwrite: "Replace an earlier result",
@@ -14,8 +14,11 @@ const NAMES = {
   latest: "Newest to keep", daily: "Days", weekly: "Weeks", monthly: "Months", loudness: "Loudness in LUFS",
   pause: "Longest pause in seconds", threshold: "Quiet below, in dB", disk: "Disk limit in percent",
   memory: "Memory limit in percent", load: "Load limit per core", service: "Services that must run",
+  first: "First folder", second: "Folder to compare it with", to: "Type of the result", unique: "One row for each",
+  sort: "Sort by", column: "Columns to keep", excel: "Mark it for Excel",
 };
 const CHOICES = {mp3: "MP3", m4a: "M4A", flac: "FLAC", wav: "WAV", jpg: "JPEG", png: "PNG", webp: "WebP",
+  csv: "CSV", tsv: "TSV", json: "JSON", jsonl: "JSON Lines", md: "Markdown",
   h264: "H.264", h265: "H.265", veryfast: "Very fast", veryslow: "Very slow"};
 const STATES = {running: "Running", done: "Finished", failed: "Finished with a problem", stopped: "Stopped"};
 const OLD_PREVIEW = "You changed the options after this preview. Preview again to apply them.";
