@@ -49,13 +49,23 @@ These are in `scripts/video/`. They need ffmpeg and Python 3.8 or newer, so they
 | [`compress_video.py`](docs/video/compress_video.md) | Makes videos smaller, by quality or to fit a size in MB |
 | [`level_audio.py`](docs/video/level_audio.md) | Evens out loud and quiet sound (dynamic range compression) |
 | [`change_speed.py`](docs/video/change_speed.md) | Speeds up or slows down videos, keeping voices at normal pitch |
-| [`trim_video.py`](docs/video/trim_video.md) | Cuts a part out of a video |
+| [`trim_video.py`](docs/video/trim_video.md) | Keeps one part of a video, or removes parts from it |
 | [`join_videos.py`](docs/video/join_videos.md) | Joins videos end to end, even with different sizes |
 | [`extract_audio.py`](docs/video/extract_audio.md) | Saves the sound as MP3, M4A, Opus, FLAC or WAV |
 | [`preview_sheet.py`](docs/video/preview_sheet.md) | Makes one picture with frames from across a video |
 | [`check_videos.py`](docs/video/check_videos.md) | Finds damaged or cut-off videos |
+| [`convert_video.py`](docs/video/convert_video.md) | Converts videos to another file type or codec, such as WebM, H.265 or ProRes |
+| [`resize_video.py`](docs/video/resize_video.md) | Resizes videos to a standard resolution, or to a shape such as 9:16 |
+| [`add_captions.py`](docs/video/add_captions.md) | Adds captions from a subtitle file or as a text |
+| [`video_effects.py`](docs/video/video_effects.md) | Changes the look with 35 effects, such as posterize, dither, fisheye and VHS |
+| [`change_sound.py`](docs/video/change_sound.md) | Removes or replaces the sound, or puts music under it |
+| [`rotate_video.py`](docs/video/rotate_video.md) | Turns or mirrors videos |
+| [`stabilize_video.py`](docs/video/stabilize_video.md) | Calms down shaky videos |
+| [`add_watermark.py`](docs/video/add_watermark.md) | Puts a logo or a line of text on videos |
+| [`remove_black_bars.py`](docs/video/remove_black_bars.md) | Cuts off the black bars around videos |
+| [`make_slideshow.py`](docs/video/make_slideshow.md) | Makes a video from pictures, with music |
 
-`video_common.py` holds the code they share. Keep it in the same folder.
+`video_common.py` holds the code they share, and `effects_common.py` the effects. Keep both in the same folder. `make_slideshow.py` also uses the image scripts' code.
 
 ### Audio scripts
 
@@ -133,6 +143,10 @@ python3 scripts/video/trim_video.py talk.mp4 --start 2:00 --end 10:00
 python3 scripts/video/join_videos.py intro.mp4 talk.mp4 -o full.mp4
 python3 scripts/video/extract_audio.py talk.mp4 --format mp3
 python3 scripts/video/preview_sheet.py talk.mp4
+python3 scripts/video/convert_video.py talk.mov --to mp4
+python3 scripts/video/resize_video.py talk.mp4 --size 1080p --shape 9:16 --fit blur
+python3 scripts/video/add_captions.py talk.mp4 --captions talk.srt
+python3 scripts/video/video_effects.py cartoon talk.mp4 --try-at 0:10
 ```
 
 Audio, image, data and system examples:

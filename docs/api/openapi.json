@@ -400,14 +400,24 @@
         "sort_photos",
         "check_server",
         "find_space",
+        "add_captions",
+        "add_watermark",
+        "change_sound",
         "change_speed",
         "check_videos",
         "compress_video",
+        "convert_video",
         "extract_audio",
         "join_videos",
         "level_audio",
+        "make_slideshow",
         "preview_sheet",
+        "remove_black_bars",
+        "resize_video",
+        "rotate_video",
+        "stabilize_video",
         "trim_video",
+        "video_effects",
         "video_to_gif"
        ]
       }
@@ -3339,6 +3349,513 @@
     }
    }
   },
+  "/scripts/add_captions/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "add_captions",
+    "summary": "Add captions to a video, from a subtitle file or as one text, always visible or to switch on in the player",
+    "description": "Add captions to a video, from a subtitle file or as one text, always visible or to switch on in the player.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "input": {
+          "type": "string"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "captions": {
+          "type": "string",
+          "description": "A subtitle file: .srt, .vtt, .ass or .ssa. Not together with text."
+         },
+         "text": {
+          "type": "string",
+          "description": "One text to show; \\n starts a new line. Not together with captions."
+         },
+         "start": {
+          "type": "string",
+          "description": "With --text: when it appears, such as 0:05"
+         },
+         "end": {
+          "type": "string",
+          "description": "With --text: when it disappears (default: the end)"
+         },
+         "switchable": {
+          "type": "boolean",
+          "description": "Add them as a track that the player can show or hide. Fast, and the picture isn't touched, but many websites and phones ignore it",
+          "default": false
+         },
+         "language": {
+          "type": "string",
+          "description": "With --switchable: such as eng, so that players can name it"
+         },
+         "size": {
+          "type": "string",
+          "enum": [
+           "small",
+           "medium",
+           "large"
+          ],
+          "description": "Of the letters (default: medium)",
+          "default": "medium"
+         },
+         "position": {
+          "type": "string",
+          "enum": [
+           "bottom",
+           "middle",
+           "top"
+          ],
+          "description": "Default: bottom",
+          "default": "bottom"
+         },
+         "color": {
+          "type": "string",
+          "enum": [
+           "white",
+           "yellow",
+           "cyan",
+           "green",
+           "black"
+          ],
+          "description": "Default: white",
+          "default": "white"
+         },
+         "box": {
+          "type": "boolean",
+          "description": "Put a dark box behind the letters, for restless pictures",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "input"
+        ]
+       },
+       "example": {
+        "input": "/home/you/Videos/talk.mp4",
+        "captions": "text"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/add_watermark/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "add_watermark",
+    "summary": "Put a logo or a line of text on videos",
+    "description": "Put a logo or a line of text on videos.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "image": {
+          "type": "string",
+          "description": "A picture, such as a PNG that is see-through. Not together with text."
+         },
+         "text": {
+          "type": "string",
+          "description": "A line of text, such as your name. Not together with image."
+         },
+         "position": {
+          "type": "string",
+          "enum": [
+           "top-left",
+           "top-right",
+           "bottom-left",
+           "bottom-right",
+           "center"
+          ],
+          "description": "Default: bottom-right",
+          "default": "bottom-right"
+         },
+         "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How much of the video's width it takes (default: 20)",
+          "default": 20
+         },
+         "opacity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "100 hides what is behind it (default: 70)",
+          "default": 70
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ],
+        "image": "text"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/change_sound/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "change_sound",
+    "summary": "Remove the sound of videos, replace it, or put music under it",
+    "description": "Remove the sound of videos, replace it, or put music under it. The picture is copied without loss.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "mute": {
+          "type": "boolean",
+          "description": "Remove the sound. Not together with sound.",
+          "default": false
+         },
+         "sound": {
+          "type": "string",
+          "description": "Use the sound of this audio file or video instead. Not together with mute."
+         },
+         "keep": {
+          "type": "boolean",
+          "description": "With --sound: keep the old sound too, and mix the two",
+          "default": false
+         },
+         "volume": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400,
+          "description": "With --sound: how loud the new sound is (default: 100)",
+          "default": 100
+         },
+         "loop": {
+          "type": "boolean",
+          "description": "With --sound: repeat it until the video ends",
+          "default": false
+         },
+         "fade": {
+          "type": "boolean",
+          "description": "With --sound: fade it out in the last 3 seconds",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ],
+        "mute": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/scripts/change_speed/runs": {
    "post": {
     "tags": [
@@ -3682,6 +4199,170 @@
            "veryslow"
           ],
           "description": "Slower makes smaller files (default: medium)",
+          "default": "medium"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/convert_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "convert_video",
+    "summary": "Convert videos to another file type or codec, such as MP4, WebM, H.265, AV1 or ProRes",
+    "description": "Convert videos to another file type or codec, such as MP4, WebM, H.265, AV1 or ProRes.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "to": {
+          "type": "string",
+          "enum": [
+           "mp4",
+           "mkv",
+           "webm",
+           "mov",
+           "avi",
+           "ts"
+          ],
+          "description": "File type of the result (default: mp4, or what the codec needs)"
+         },
+         "codec": {
+          "type": "string",
+          "enum": [
+           "h264",
+           "h265",
+           "vp9",
+           "av1",
+           "prores",
+           "dnxhr",
+           "mpeg4",
+           "ffv1"
+          ],
+          "description": "How the picture is stored (default: copied without loss if the file type allows it)"
+         },
+         "quality": {
+          "type": "string",
+          "enum": [
+           "high",
+           "medium",
+           "low"
+          ],
+          "description": "Lower makes smaller files (default: medium)",
           "default": "medium"
          }
         },
@@ -4201,6 +4882,172 @@
     }
    }
   },
+  "/scripts/make_slideshow/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "make_slideshow",
+    "summary": "Make a video from pictures, with music if you like",
+    "description": "Make a video from pictures, with music if you like.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "Pictures, in the order they are shown"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "seconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 600,
+          "description": "How long each picture stays (default: 4)",
+          "default": 4
+         },
+         "fade": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "How long a picture takes to appear and to go; 0 turns it off (default: 0.5)",
+          "default": 0.5
+         },
+         "zoom": {
+          "type": "boolean",
+          "description": "Move slowly into each picture",
+          "default": false
+         },
+         "music": {
+          "type": "string",
+          "description": "An audio file, repeated until the end"
+         },
+         "size": {
+          "type": "string",
+          "enum": [
+           "720p",
+           "1080p",
+           "4k"
+          ],
+          "description": "Default: 1080p",
+          "default": "1080p"
+         },
+         "tall": {
+          "type": "boolean",
+          "description": "Make it taller than wide, for phones",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/scripts/preview_sheet/runs": {
    "post": {
     "tags": [
@@ -4350,14 +5197,611 @@
     }
    }
   },
+  "/scripts/remove_black_bars/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "remove_black_bars",
+    "summary": "Cut off the black bars around videos",
+    "description": "Cut off the black bars around videos.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "darkness": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How bright the bars may be, of 255. Raise it if bars that aren't quite black stay (default: 24)",
+          "default": 24
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/resize_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "resize_video",
+    "summary": "Resize videos to a standard resolution such as 720p or 4K, or to a shape such as 9:16 for phones",
+    "description": "Resize videos to a standard resolution such as 720p or 4K, or to a shape such as 9:16 for phones.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "size": {
+          "type": "string",
+          "enum": [
+           "240p",
+           "360p",
+           "480p",
+           "720p",
+           "1080p",
+           "1440p",
+           "4k",
+           "8k"
+          ],
+          "description": "A standard resolution. It counts the shorter side, so 720p also works for videos that are taller than wide"
+         },
+         "shape": {
+          "type": "string",
+          "enum": [
+           "16:9",
+           "9:16",
+           "1:1",
+           "4:5",
+           "4:3",
+           "3:4",
+           "21:9"
+          ],
+          "description": "Width to height, such as 9:16 for a phone or 1:1 for a square (default: as it is)"
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 8192,
+          "description": "An exact width instead of --size"
+         },
+         "height": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 8192,
+          "description": "An exact height instead of --size"
+         },
+         "fit": {
+          "type": "string",
+          "enum": [
+           "bars",
+           "blur",
+           "crop",
+           "stretch"
+          ],
+          "description": "What to do if the shape changes: add black bars, fill them with a blurred copy, cut off the sides, or distort the picture (default: bars)",
+          "default": "bars"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/rotate_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "rotate_video",
+    "summary": "Turn or mirror videos, such as one that was filmed sideways",
+    "description": "Turn or mirror videos, such as one that was filmed sideways.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "turn": {
+          "type": "string",
+          "enum": [
+           "right",
+           "left",
+           "around",
+           "mirror",
+           "flip"
+          ],
+          "description": "Right and left are a quarter turn, around is a half turn, mirror swaps left and right, flip swaps top and bottom"
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "turn",
+         "inputs"
+        ]
+       },
+       "example": {
+        "turn": "right",
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/stabilize_video/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "stabilize_video",
+    "summary": "Calm down shaky videos",
+    "description": "Calm down shaky videos.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "strength": {
+          "type": "string",
+          "enum": [
+           "light",
+           "medium",
+           "strong"
+          ],
+          "description": "Strong makes even walking look like floating, but follows quick turns late (default: medium)",
+          "default": "medium"
+         },
+         "keep_edges": {
+          "type": "boolean",
+          "description": "Don't zoom in to hide the moving edges, but show them in black",
+          "default": false
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "inputs"
+        ]
+       },
+       "example": {
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/scripts/trim_video/runs": {
    "post": {
     "tags": [
      "video scripts"
     ],
     "operationId": "trim_video",
-    "summary": "Cut a part out of a video",
-    "description": "Cut a part out of a video.",
+    "summary": "Keep one part of a video, or remove parts from it",
+    "description": "Keep one part of a video, or remove parts from it.",
     "requestBody": {
      "required": true,
      "content": {
@@ -4385,6 +5829,13 @@
           "type": "string",
           "description": "Where to stop, such as 2:45"
          },
+         "remove": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "A part to leave out, such as 1:00-1:30. It is cut at the exact frame, and the video is encoded again; can be repeated"
+         },
          "exact": {
           "type": "boolean",
           "description": "Cut at the exact frame. Slower, because it encodes again. Without it, the cut is instant and lossless but can begin a few seconds early",
@@ -4398,6 +5849,188 @@
        },
        "example": {
         "input": "/home/you/Videos/talk.mp4"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "It is running.",
+      "headers": {
+       "Location": {
+        "description": "The address of the run.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Run"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Something is wrong with the request.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Not signed in, or the access token isn't valid.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed, such as a file outside the folders that can be used.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Too long.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Not JSON.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Too much at once. Try again later.",
+      "content": {
+       "application/problem+json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/scripts/video_effects/runs": {
+   "post": {
+    "tags": [
+     "video scripts"
+    ],
+    "operationId": "video_effects",
+    "summary": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS",
+    "description": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS. effects:\n  posterize     Only a few shades of each color, like a printed poster\n  grayscale     Less color, down to black and white\n  sepia         Brown tones, like an old photo\n  negative      Opposite colors, like a film negative\n  solarize      Bright parts turn dark, like a photo that got light in the darkroom\n  vivid         Stronger colors and contrast\n  warm          Evening light\n  cold          Winter light\n  thermal       False colors, like a heat camera\n  night_vision  Green and grainy, like night goggles\n  dither        Few colors mixed with dots, like an old computer\n  newspaper     Only black and white dots\n  pocket_game   Four shades of green and big pixels, like a handheld game of 1989\n  fisheye       The middle bulges out, like through a door viewer\n  pinch         The middle is squeezed together\n  swirl         The picture is stirred around its middle\n  ripple        Waves, like a reflection in water\n  mirror        The left half is mirrored to the right. The strength makes no difference\n  kaleidoscope  One corner is mirrored to all four. The strength makes no difference\n  pixelate      Big square pixels\n  blur          Everything out of focus\n  sharpen       Crisper edges\n  glow          Bright parts shine, like in a dream\n  tilt_shift    Sharp only in the middle, so that everything looks like a toy\n  edges         White outlines on black\n  sketch        A pencil drawing\n  cartoon       Flat colors with dark outlines\n  emboss        Pressed into metal\n  vignette      Darker corners\n  film_grain    Moving grain, like on film\n  old_film      Brown, grainy, flickering and with dark corners\n  vhs           Smeared colors, noise and lines, like a video tape\n  scanlines     Dark lines, like an old television\n  color_shift   Red and blue slide apart, like a 3D film without glasses\n  glitch        Broken colors and stripes, like a bad connection",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "effect": {
+          "type": "string",
+          "enum": [
+           "posterize",
+           "grayscale",
+           "sepia",
+           "negative",
+           "solarize",
+           "vivid",
+           "warm",
+           "cold",
+           "thermal",
+           "night_vision",
+           "dither",
+           "newspaper",
+           "pocket_game",
+           "fisheye",
+           "pinch",
+           "swirl",
+           "ripple",
+           "mirror",
+           "kaleidoscope",
+           "pixelate",
+           "blur",
+           "sharpen",
+           "glow",
+           "tilt_shift",
+           "edges",
+           "sketch",
+           "cartoon",
+           "emboss",
+           "vignette",
+           "film_grain",
+           "old_film",
+           "vhs",
+           "scanlines",
+           "color_shift",
+           "glitch"
+          ],
+          "description": "One of the names below"
+         },
+         "inputs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "description": "One or more files"
+         },
+         "output": {
+          "type": "string",
+          "description": "Output file, or an existing folder to put it in (default: beside the original)"
+         },
+         "overwrite": {
+          "type": "boolean",
+          "description": "Replace the output file if it exists (never the original)",
+          "default": false
+         },
+         "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "1 is subtle, 100 is extreme (default: 50)",
+          "default": 50
+         },
+         "try_at": {
+          "type": "string",
+          "description": "Save only one picture from this time, such as 0:10, to see what it will look like"
+         }
+        },
+        "additionalProperties": false,
+        "required": [
+         "effect",
+         "inputs"
+        ]
+       },
+       "example": {
+        "effect": "posterize",
+        "inputs": [
+         "/home/you/Videos/talk.mp4"
+        ]
        }
       }
      }
@@ -4549,6 +6182,35 @@
           "minimum": 1,
           "maximum": 200,
           "description": "Squeeze harder with gifsicle; 30 is mild, 100 is strong"
+         },
+         "colors": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 256,
+          "description": "Fewer colors make a smaller GIF with a retro look (default: 256)",
+          "default": 256
+         },
+         "dither": {
+          "type": "string",
+          "enum": [
+           "pattern",
+           "smooth",
+           "none"
+          ],
+          "description": "How missing colors are imitated with dots: in a pattern, smoothly, which looks better but makes bigger files, or not at all (default: pattern)",
+          "default": "pattern"
+         },
+         "speed": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20,
+          "description": "2 is twice as fast, 0.5 is half (default: 1)",
+          "default": 1
+         },
+         "bounce": {
+          "type": "boolean",
+          "description": "Play it forward and then backward",
+          "default": false
          },
          "loop": {
           "type": "string",
