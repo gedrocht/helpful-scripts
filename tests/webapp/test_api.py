@@ -130,6 +130,20 @@ class FollowTest(WebTest):
             text = self.ask("GET", f"/runs/{run['id']}/events{query}", **headers)[1]
             self.assertEqual(json.loads(re.search("^data: (.+)$", text, re.M)[1])["output"], whole["output"][-5:])
 
+    def test_nothing_is_lost_when_the_script_ends_at_that_moment(self):
+        job = self.runner.find(self.finish(self.start("find_duplicates", folder=str(self.dir)))["id"])
+        ended, job.ended, job.text = job.ended, None, "first, "
+        real = job.details
+
+        def end_right_after(start):
+            details = real(start)
+            if job.ended is None:
+                job.text, job.ended = "first, last", ended
+            return details
+        with mock.patch.object(job, "details", end_right_after):
+            events = self.follow(job.id)
+        self.assertEqual("".join(data["output"] for kind, data in events if kind == "output"), "first, last")
+
     def test_there_is_a_limit(self):
         run = self.finish(self.start("find_duplicates", folder=str(self.dir)))
         with mock.patch.object(self.server, "followers", threading.BoundedSemaphore(1)) as free:
@@ -157,9 +171,10 @@ class MetricsTest(WebTest):
         self.sign_in()
         self.finish(self.start("find_duplicates", folder=str(self.dir)))
         self.finish(self.start("find_duplicates", folder=str(self.dir), min_size="x"))
+        self.finish(self.start("find_duplicates", folder=str(self.dir)))
         status, text, headers = self.ask("GET", "/metrics")
         self.assertEqual((status, headers["Content-Type"]), (200, "text/plain; version=0.0.4; charset=utf-8"))
-        for line in ('helpful_runs_total{script="find_duplicates",result="done"} 1',
+        for line in ('helpful_runs_total{script="find_duplicates",result="done"} 2',
                      'helpful_runs_total{script="find_duplicates",result="failed"} 1', "helpful_runs_running 0",
                      "helpful_wrong_passwords_total 1", 'helpful_http_requests_total{method="POST",status="403"} 1'):
             self.assertIn(f"\n{line}\n", text)
