@@ -372,7 +372,7 @@ class Results:
 
     def open(self, number):
         """Return (path, open file). Raise Refused if it is gone, or no longer in a folder that may be used."""
-        if not number.isdigit() or len(number) > 6 or int(number) >= len(self.found):
+        if not number.isdecimal() or len(number) > 6 or int(number) >= len(self.found):
             raise Refused("This run has no such result.", 404)
         path = self.found[int(number)][0]
         # Checked again, because something else can be in its place by now, such as a link.
@@ -904,7 +904,11 @@ class Handler(BaseHTTPRequestHandler):
             file.seek(first)
             left = last - first + 1
             while left > 0:
-                data = file.read(min(left, 262_144))
+                try:
+                    data = file.read(min(left, 262_144))
+                except OSError as error:  # an explanation can't be sent any more, because it would end up in the file
+                    self.log(f"Can't read {path}: {error}", logging.ERROR)
+                    break
                 if not data:
                     break  # it became shorter in the meantime
                 self.wfile.write(data)

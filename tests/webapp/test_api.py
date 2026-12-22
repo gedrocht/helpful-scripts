@@ -1,6 +1,7 @@
 """Tests for what the API adds for programs: access tokens, live output, counters and its own description."""
 import http.client
 import json
+import socket
 import os
 import re
 import subprocess
@@ -247,11 +248,29 @@ class ResultsTest(WebTest):
                 answer = self.ask("GET", place, Range=asked)
                 self.assertEqual((answer[0], answer[1], answer[2]["Content-Range"]), (status, text, said))
                 self.assertEqual(answer[2]["Content-Length"], str(len(text)))
+        long = "0123456789" * 60_000  # more than is read at once
+        self.make({"a.mp4": long})
+        self.assertEqual(self.ask("GET", place)[1], long)
+        self.assertEqual(self.ask("GET", place, Range="bytes=5-599994")[1], long[5:599_995])
+        self.make({"a.mp4": "0123456789"})
         for asked in ("bytes=10-", "bytes=-0"):
             status, _, headers = self.ask("GET", place, Range=asked)
             self.assertEqual((status, headers["Content-Range"]), (416, "bytes */10"))
         (self.dir / "a.mp4").write_bytes(b"")
         self.assertEqual(self.ask("GET", place, Range="bytes=0-")[:2], (200, ""))
+
+    def test_a_file_that_ends_early_gets_nothing_else(self):
+        self.make({"a.mp4": "0123456789"})
+        place = self.made("a.mp4") + "/0"
+        for wrong in (OSError("broken disk"), [b"0123", b""]):
+            with self.subTest(str(wrong)), (self.dir / "a.mp4").open("rb") as real, \
+                    mock.patch.object(server.Results, "open") as opened:
+                file = mock.MagicMock(fileno=real.fileno, read=mock.Mock(side_effect=wrong))
+                opened.return_value = (self.dir / "a.mp4", file)
+                with self.assertRaises(http.client.IncompleteRead) as caught:  # so programs notice it
+                    self.ask("GET", place)
+                self.assertEqual(caught.exception.partial, b"" if isinstance(wrong, OSError) else b"0123")
+        self.assertIn("broken disk", self.logged.getvalue())
 
     def test_who_may_open_them(self):
         self.make({"a.png": "a"})
@@ -268,6 +287,10 @@ class ResultsTest(WebTest):
             with self.subTest(number):
                 self.assertEqual(self.ask("GET", f"{place}/{number}")[0], 404)
         self.assertEqual(self.ask("GET", f"{place}/1")[0], 404)
+        # Python calls a raised 2 a digit, but can't read it as a number.
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=30) as raw:
+            raw.sendall(f"GET {API}{place}/\xb2 HTTP/1.0\r\nCookie: {self.cookie}\r\n\r\n".encode("latin-1"))
+            self.assertIn(b" 404 ", raw.makefile("rb").readline())
 
     def test_what_a_script_says_is_checked(self):
         results = server.Results(self.runner.folders)

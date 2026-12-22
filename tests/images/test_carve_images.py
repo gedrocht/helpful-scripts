@@ -1,3 +1,4 @@
+import itertools
 import os
 import sys
 import unittest
@@ -72,6 +73,24 @@ class CarveImagesTest(ScriptTest):
         self.assertTrue((found < 3).all())
         for row in found:
             self.assertEqual(len(set(row)), 2)
+
+    def test_no_path_is_cheaper(self):
+        # Compared with every possible path through small random pictures.
+        random = np.random.RandomState(1)
+        for _ in range(20):
+            gray = random.randint(0, 99, (4, 5)).astype(np.float32)
+            wide = np.pad(gray, ((0, 0), (1, 1)), "edge")
+
+            def cost(path, gray=gray, wide=wide):
+                total = 0
+                for row, x in enumerate(path):
+                    total += abs(wide[row, x + 2] - wide[row, x])
+                    if row and path[row - 1] != x:
+                        total += abs(gray[row - 1, x] - wide[row, x if path[row - 1] < x else x + 2])
+                return total
+            paths = [path for path in itertools.product(range(5), repeat=4)
+                     if all(abs(a - b) < 2 for a, b in zip(path, path[1:]))]
+            self.assertEqual(cost(carve_images.find_seam(gray)), min(map(cost, paths)))
 
     def test_refusals(self):
         for args, message in (([], "give --width"), (["--width", 200], "200x100 already"), (["--width", 401], "at most twice")):

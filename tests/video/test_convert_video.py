@@ -1,6 +1,6 @@
 import unittest
 
-from tests.video.media import VideoScriptTest, codecs, ffmpeg, probe, sides, turn
+from tests.video.media import VideoScriptTest, codecs, ffmpeg, probe, sides, silences, turn
 
 from convert_video import CODECS, TYPES
 
@@ -33,6 +33,25 @@ class ConvertVideoTest(VideoScriptTest):
         self.run_script("convert_video.py", "a.mp4", "--to", "mkv")
         self.assertIn("copied without loss", self.run_script("convert_video.py", "a.mkv", "--to", "avi"))
         self.assertEqual(codecs(self.dir / "a.avi")[0], "h264")
+
+    def test_gaps_in_the_sound_stay_where_they_are(self):
+        # Neither of these results says when a sound is played, so ffmpeg would close the gap.
+        for codec, names in (("aac", ["a.avi"]), ("pcm_s16le", ["a.avi", "a.mov"])):
+            ffmpeg("-f", "lavfi", "-i", "color=s=64x64:r=10:d=6", "-f", "lavfi", "-i", "sine=r=48000:d=6", "-af",
+                   "aselect='not(between(t,2,4))'", "-c:v", "mpeg4", "-c:a", codec, self.dir / "a.mkv")
+            for name in names:
+                with self.subTest([codec, name]):
+                    text = self.run_script("convert_video.py", "a.mkv", "-o", name, "--overwrite")
+                    self.assertNotIn("ignoring", text)
+                    found = silences(self.dir / name)
+                    self.assertAlmostEqual(found[0], 2, delta=0.15)
+                    self.assertAlmostEqual(found[1], 4, delta=0.15)
+
+    def test_sound_that_starts_late(self):
+        ffmpeg("-f", "lavfi", "-i", "color=s=64x64:r=10:d=4", "-itsoffset", 2, "-f", "lavfi", "-i", "sine=r=48000:d=2",
+               "-c:v", "mpeg4", "-c:a", "libmp3lame", self.dir / "a.mkv")
+        self.run_script("convert_video.py", "a.mkv", "--to", "avi")
+        self.assertAlmostEqual(silences(self.dir / "a.avi")[1], 2, delta=0.15)
 
     def test_surround_sound_becomes_stereo_for_the_web(self):
         ffmpeg("-i", self.clip, "-t", 0.5, "-vf", "scale=64:36", "-ac", 6, "-c:a", "ac3", self.dir / "a.mkv")

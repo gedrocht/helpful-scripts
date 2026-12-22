@@ -7,6 +7,7 @@ from pathlib import Path
 from pillow_common import on_background, open_picture, save_picture
 from video_common import VideoError, add_output_arguments, number, run
 
+NO_ROOM = "there is no room left for the pictures; use fewer --columns, a smaller --gap or a bigger --width"
 COLORS = {"white": "white", "black": "black", "gray": "#808080"}
 
 
@@ -15,7 +16,7 @@ def grid(pictures, width, columns, gap):
     from PIL import Image, ImageOps
     side = (width - gap * (columns + 1)) // columns
     if side < 1:
-        raise VideoError("there is no room left for the pictures; use fewer --columns, a smaller --gap or a bigger --width")
+        raise VideoError(NO_ROOM)
     placed = [(ImageOps.fit(picture, (side, side), Image.LANCZOS), gap + index % columns * (side + gap),
                gap + index // columns * (side + gap)) for index, picture in enumerate(pictures)]
     rows = math.ceil(len(pictures) / columns)
@@ -32,6 +33,8 @@ def rows(pictures, width, columns, gap):
     for start, end in zip(starts, starts[1:]):
         row = pictures[start:end]
         room = width - gap * (len(row) + 1)
+        if room < len(row):
+            raise VideoError(NO_ROOM)
         height = max(1, round(room / sum(picture.width / picture.height for picture in row)))
         x = gap
         for index, picture in enumerate(row):

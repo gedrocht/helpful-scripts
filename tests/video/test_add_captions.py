@@ -3,7 +3,7 @@ import unittest
 
 from tests.video.media import VideoScriptTest, codecs, colors, ffmpeg, probe
 
-from add_captions import language, srt_time
+from add_captions import language, one_caption, srt_time
 
 SRT = "1\n00:00:01,000 --> 00:00:02,000\nHello\n"
 
@@ -87,6 +87,10 @@ class HelpersTest(unittest.TestCase):
     def test_times(self):
         self.assertEqual([srt_time(value) for value in (0, 90.5, 3661.0019)],
                          ["00:00:00,000", "00:01:30,500", "01:01:01,002"])
+
+    def test_a_long_caption_is_cut_into_parts(self):
+        self.assertEqual(one_caption("hi", 0, 3601.5), "1\n00:00:00,000 --> 00:30:00,000\nhi\n\n2\n00:30:00,000 --> "
+                         "01:00:00,000\nhi\n\n3\n01:00:00,000 --> 01:00:01,500\nhi\n")
 
     def test_language(self):
         self.assertEqual(language("eng"), "eng")

@@ -23,6 +23,13 @@ class StabilizeVideoTest(VideoScriptTest):
         self.assertAlmostEqual(probe(steady)["seconds"], 2, delta=0.1)
         self.assertLess(self.movement(steady), self.movement(source) * 0.6)
 
+    def test_gif(self):
+        if not has_filter("vidstabdetect"):
+            self.skipTest("this ffmpeg has no vid.stab")
+        ffmpeg("-i", self.clip, "-t", 1, "-an", "-vf", "fps=10", self.dir / "a.gif")
+        self.run_script("stabilize_video.py", "a.gif")
+        self.assertAlmostEqual(probe(self.dir / "a-steady.mp4")["seconds"], 1, delta=0.15)
+
     def movement(self, path):
         """How much the picture differs from one moment to the next."""
         pictures = [colors(path, at / 25, 40, 24) for at in range(10, 16)]

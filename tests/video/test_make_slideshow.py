@@ -55,7 +55,9 @@ class MakeSlideshowTest(VideoScriptTest):
 
     def test_refusals(self):
         self.make({"a.txt": "words", "b.jpg": "no picture"})
-        self.assertIn("a.txt: ", self.show("red.png", "a.txt", ok=False))
+        text = self.show("red.png", "a.txt", ok=False)
+        self.assertIn("a.txt: ", text)
+        self.assertNotIn("Picture 1", text)  # nothing was made before this was noticed
         self.assertIn("b.jpg: ", self.show("b.jpg", ok=False))
         self.assertIn("there is no audio", self.show("red.png", "--music", self.silent, ok=False))
         self.assertNotIn("out.mp4", self.names())
