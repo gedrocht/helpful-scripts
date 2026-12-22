@@ -38,7 +38,8 @@ def pitch(factor, tempo=1):
 
 def dry_and_wet(filters, amount):
     """Return a filter graph that mixes the plain sound with a changed copy of it."""
-    return (f"asplit[dry][copy];[copy]{filters},volume={amount:.3f}[wet];[dry][wet]amix=inputs=2:duration=first,volume=2,"
+    # The filters that work on pieces of sound lose the last one, so there is some silence after the end.
+    return (f"apad=pad_len=4096,asplit[dry][copy];[copy]{filters},volume={amount:.3f}[wet];[dry][wet]amix=inputs=2:duration=first,volume=2,"
             "alimiter=limit=0.95")
 
 

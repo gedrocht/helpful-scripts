@@ -67,6 +67,14 @@ class AudioEffectsTest(AudioScriptTest):
         self.run_script("audio_effects.py", "karaoke", "middle.wav", "--strength", 100)
         self.assertLess(mean_volume(self.dir / "middle-karaoke.wav", 0.5, 1), mean_volume(self.dir / "middle.wav", 0.5, 1) - 25)
 
+    def test_the_end_is_kept(self):
+        for effect in ("robot", "whisper"):
+            for seconds in (0.05, 1):
+                with self.subTest(effect, seconds=seconds):
+                    ffmpeg("-f", "lavfi", "-i", f"sine=440:d={seconds}", self.dir / "short.wav")
+                    self.run_script("audio_effects.py", effect, "short.wav", "--overwrite")
+                    self.assertGreaterEqual(probe(self.dir / f"short-{effect}.wav")["seconds"], seconds)
+
     def test_needs_sound(self):
         self.assertIn("there is no audio", self.run_script("audio_effects.py", "echo", self.silent, "-o", self.dir, ok=False))
 
