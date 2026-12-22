@@ -34,6 +34,8 @@ Ctrl+C stops the web app and the scripts that it is running.
 3. Press the button. The output appears below it while the script runs.
 4. For a script that moves, renames or deletes files, read the preview. Then press "Apply these changes".
 
+If the script made pictures, videos or sound, they appear under the output. You can look at them, play them and save them right there. Other files get only a link to save them.
+
 "The same as a command" shows what to type in a terminal to do the same.
 
 ## Use it from other computers
@@ -55,7 +57,8 @@ Inside WSL, other computers can't reach it by default. Start it with Windows' ow
 - On Windows, files that are marked as hidden aren't shown, but only names that start with a dot are refused.
 - A script that moves, renames or deletes files always shows a preview first. "Apply these changes" then runs it again with the same options. If files were added in the meantime, those are included. "Replace an earlier result" has no preview: it replaces the file that has the name of the result.
 - Everybody with the password can do the same things, and sees the same list of runs.
-- Files stay on the computer that runs the web app. It has no uploads or downloads.
+- The web app sends out only files that one of the remembered runs has made, and only from the folders that it may use. With many scripts, such as `trim_video`, that is as good as the original. So give the password only to people who may see everything in those folders.
+- It has no uploads.
 
 **The connection isn't encrypted.** Someone who can listen in on the network could read the password. Use it only on a network you trust, with a password that you use nowhere else, and never open the port to the internet.
 
@@ -67,6 +70,8 @@ Run it as yourself and not as root, so that it can do no more than your own acco
 - The file chooser shows up to 5,000 names from a folder. The filter searches the others too.
 - You can also paste a path. Quotes around it, as "Copy as path" on Windows adds them, don't matter.
 - If you change the options after a preview, or while it is still running, preview again before you apply it.
+- Browsers can't play every video. H.265, ProRes and most MKV files only get a link to save them. [convert_video](video/convert_video.md) makes an MP4 that plays everywhere.
+- Moved and renamed files, and backups, aren't shown as results. Of very many results, the first 1,000 are listed.
 - The last 50 runs are remembered until the web app restarts.
 - "The same with the API" shows how a program of your own can do what you just did. See [The API](api.md).
 

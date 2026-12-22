@@ -227,13 +227,13 @@ function makeField(option) {
   field.get = () => {
     // Anything that isn't a number goes to the script as it is, because its own message explains the mistake.
     if (option.kind === "number" && /^\s*-?\d+(\.\d+)?\s*$/.test(box.value)) return Number(box.value);
-    if (option.repeat) {
-      const parts = box.value.split(/[\s,]+/).filter(Boolean);
+    if (option.repeat) { // only at commas, because names of columns have spaces
+      const parts = box.value.split(",").map((part) => part.trim()).filter(Boolean);
       return parts.length ? parts : undefined;
     }
     return box.value || (option.kind === "text" && !option.flag ? "" : undefined);
   };
-  if (option.repeat) box.placeholder = "nginx, ssh";
+  if (option.repeat) box.placeholder = "With a comma between them";
   return field;
 }
 
@@ -356,6 +356,28 @@ function showScript(script, values = {}, job = null) {
 
 // --- The output of a run ---
 
+const MOST_SHOWN = 12; // results of one run that are shown right away, and not only listed
+
+// What a run has made: pictures, videos and sound right here, and a link to save each file.
+function showResults(run) {
+  const items = run.results.map((file, index) => {
+    const address = `${API}/runs/${run.id}/results/${file.number}`;
+    const kind = index < MOST_SHOWN ? (file.type || "").split("/")[0] : "";
+    // If this browser can't show it after all, such as a video in H.265 or ProRes, the link is still there.
+    const failed = (event) => event.target.replaceWith(el("p", {className: "soft"}, "This browser can't show this file, or it is no longer there."));
+    const view = kind === "image" ? el("a", {href: address, target: "_blank", rel: "noopener"},
+      el("img", {src: address, alt: file.name, loading: "lazy", onerror: failed}))
+      : kind === "video" ? el("video", {src: address, controls: true, preload: "metadata", "aria-label": file.name, onerror: failed})
+      : kind === "audio" ? el("audio", {src: address, controls: true, preload: "metadata", "aria-label": file.name, onerror: failed})
+      : null;
+    return el("li", {}, view, el("div", {className: "about"}, el("span", {className: "title", title: file.path}, file.name),
+      el("span", {className: "soft"}, bytes(file.size)),
+      el("a", {href: `${address}?download=1`, download: file.name, "aria-label": `Save ${file.name}`}, "Save")));
+  });
+  return items.length ? el("section", {className: "results", "aria-label": "Results"},
+    el("h2", {}, items.length === 1 ? "Result" : `${items.length} results`), el("ul", {}, items)) : null;
+}
+
 function showRun(box, job, watch) {
   live?.close();
   const page = shown;
@@ -374,6 +396,7 @@ function showRun(box, job, watch) {
     });
   }}, "Stop");
   const next = el("div");
+  const made = el("div");
   let over = false;
 
   const draw = (now) => {
@@ -382,6 +405,7 @@ function showRun(box, job, watch) {
     time.textContent = duration(now.seconds);
     stop.hidden = now.status !== "running";
     if (now.status !== "running" && !text.textContent) text.textContent = "The script printed nothing.";
+    if (now.status !== "running" && !made.hasChildNodes()) made.append(showResults({...now, id: job.id}) || "");
     if (now.can_apply && box.dataset.old) next.replaceChildren(el("p", {className: "soft"}, OLD_PREVIEW));
     else if (now.can_apply) {
       const button = el("button", {className: "main", onclick: async () => {
@@ -449,7 +473,7 @@ function showRun(box, job, watch) {
       }
     };
   };
-  box.replaceChildren(el("div", {className: "state"}, dot, words, time, stop), problem, text, next,
+  box.replaceChildren(el("div", {className: "state"}, dot, words, time, stop), problem, text, made, next,
     el("details", {}, el("summary", {}, "The same as a command"), el("pre", {}, job.command)),
     // Unlike el, this would write out a null.
     ...job.applies ? [] : [el("details", {}, el("summary", {}, "The same with the API"), el("pre", {}, asRequest(job)))]);

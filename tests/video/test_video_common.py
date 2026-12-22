@@ -1,6 +1,7 @@
 import argparse
 import contextlib
 import io
+import json
 import os
 import signal
 import unittest
@@ -164,6 +165,21 @@ class OutputTest(ScriptTest):
                 self.assertEqual(choose_output(source, output, "-new", ".mp4"), expected)
         with self.assertRaisesRegex(VideoError, "not an existing folder"):
             choose_output(source, self.dir / "missing", "-new", ".mp4")
+
+    def test_the_web_app_learns_what_was_made(self):
+        results = self.dir / "list"
+        with mock.patch.dict(os.environ, {"HELPFUL_RESULTS": str(results)}):
+            for name in ("a.mp4", "é.mp4"):
+                with safe_output(self.dir / name, [], False) as partial:
+                    partial.write_text("x")
+            with self.assertRaises(VideoError), safe_output(self.dir / "b.mp4", [], False):
+                pass
+        self.assertEqual([json.loads(line) for line in results.read_text().splitlines()],
+                         [str(self.dir / "a.mp4"), str(self.dir / "é.mp4")])
+        with mock.patch.dict(os.environ, {"HELPFUL_RESULTS": str(self.dir / "missing" / "list")}):
+            with safe_output(self.dir / "c.mp4", [], False) as partial:  # which must work all the same
+                partial.write_text("x")
+        self.assertTrue((self.dir / "c.mp4").exists())
 
     def test_result_appears_only_on_success(self):
         target = self.dir / "a.mp4"

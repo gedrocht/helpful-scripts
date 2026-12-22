@@ -92,6 +92,14 @@ form.options{display:grid;gap:22px;max-width:680px}
 @keyframes pulse{to{opacity:.3}}
 @media(prefers-reduced-motion:reduce){.dot.running{animation:none}}
 .output{margin:0;padding:16px;background:var(--deep);border:1px solid var(--line);border-radius:10px;min-height:120px;max-height:62vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.results h2{margin:0 0 10px;font-size:17px}
+.results ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
+.results li{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--raised);min-width:0}
+.results li:only-child{grid-column:1/-1}
+.results img,.results video{display:block;max-width:100%;max-height:420px;margin:auto;border-radius:6px}
+.results audio{width:100%}
+.results .about{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font-size:14px}
+.results .title{flex:1 1 100%;overflow-wrap:anywhere}
 .apply{display:grid;gap:12px;padding:16px;border:1px solid var(--accent);border-radius:10px;background:var(--warm)}
 details summary{cursor:pointer;color:var(--soft);font-size:14px}
 details pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;color:var(--soft)}

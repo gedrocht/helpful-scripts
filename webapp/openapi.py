@@ -77,6 +77,8 @@ DETAILS = {
     "command": text("What to type in a terminal to do the same."),
     "applied_by": maybe(text("The run that made the changes of this preview.")),
     "can_apply": {**YES_NO, "description": "Whether this was a preview with changes that can now be made."},
+    "results": {"type": "array", "items": ref("Result"), "description": "The files that it made, once it is over. At "
+                "most 1,000. Moved and renamed files aren't among them."},
     "output": text("What the script printed, from the character that was asked for."),
     "length": {**WHOLE, "description": "Length of the whole output in characters. Use it as `from` next time."},
 }
@@ -86,6 +88,9 @@ SCHEMAS = {
                      request_id=text("Finds the request in the log.")),
     "RunSummary": thing("A run, without its output.", **SUMMARY),
     "Run": thing("One run of a script.", **DETAILS),
+    "Result": thing("A file that a run made.", number={**WHOLE, "description": "Its number in this run."},
+                    name=text("Its name."), path=text("Its whole path."), size={**WHOLE, "description": "In bytes."},
+                    type=maybe(text("Its media type if browsers can show it, such as video/mp4. Otherwise null."))),
     "Option": thing(
         "One option of a script.", ["name", "kind", "required"], name=text("Its name in a request."),
         flag=maybe(text("Its name on the command line, or null if it has none there.")),
@@ -118,7 +123,7 @@ SCHEMAS = {
 REFUSALS = {
     400: "Something is wrong with the request.", 401: "Not signed in, or the access token isn't valid.",
     403: "Not allowed, such as a file outside the folders that can be used.", 404: "There is no such thing.",
-    409: "Not possible now.", 413: "Too long.", 415: "Not JSON.", 429: "Too much at once. Try again later.",
+    409: "Not possible now.", 413: "Too long.", 415: "Not JSON.", 416: "The file isn't that long.", 429: "Too much at once. Try again later.",
 }
 
 
@@ -256,6 +261,16 @@ def describe_api(scripts):
             parameters=[run, start], description="Server-sent events. `output` has new output, `status` comes every "
             "second, and `end` is the last one. The data of each is JSON with the names of a run. `status` leaves "
             "out `options` and `command`, which stay the same.")},
+        "/runs/{run}/results/{number}": {"get": operation(
+            "show_result", "runs", "Open or download a result", content({"type": "string", "format": "binary"},
+                                                                       "application/octet-stream"),
+            401, 403, 404, 416, parameters=[
+                run, {"name": "number", "in": "path", "required": True, "schema": {"type": "string"},
+                      "description": "The number of the result, from `results` of the run. The first one is 0."},
+                {"name": "download", "in": "query", "schema": {"type": "string", "enum": ["1"]},
+                 "description": "Asks a browser to save the file instead of showing it."}],
+            description="Sends the file with its own media type. A `Range` header gets a part of it, with status 206. "
+            "Read-only access tokens can't use this.")},
         "/runs/{run}/apply": {"post": operation(
             "apply_run", "runs", "Make the changes of a preview", details, 401, 403, 404, 409, 429, status=201,
             parameters=[run], description="Runs the script again with the same options, and this time for real. There "
@@ -307,7 +322,7 @@ def postman_request(path, method, details):
         # So that the requests about runs are about the one that was just started.
         item["event"] = [{"listen": "test", "script": {"type": "text/javascript", "exec": [
             "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"]}}]
-    assert set(names) <= {"run", "script"}, "add the new name to the variables below"
+    assert set(names) <= {"run", "script", "number"}, "add the new name to the variables below"
     return item
 
 
@@ -327,7 +342,7 @@ def postman(document):
         "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
         "variable": [{"key": "address", "value": "http://localhost:8765"}, {"key": "token", "value": ""},
                      {"key": "password", "value": ""}, {"key": "run", "value": ""},
-                     {"key": "script", "value": "video_to_gif"}],
+                     {"key": "script", "value": "video_to_gif"}, {"key": "number", "value": "0"}],
         "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
             "pm.test(\"The request is allowed\", () => pm.expect(pm.response.code).to.be.below(400));"]}}],
         "item": list(folders.values()),
