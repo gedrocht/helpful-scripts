@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the scripts from a web browser, on this computer or from others on the same network."""
 import argparse
+import errno
 import getpass
 import hashlib
 import hmac
@@ -173,6 +174,9 @@ class Folders:
         # Look at the text first. On Windows, only asking about a path such as \\server\share contacts that server.
         plain = Path(os.path.normpath(text))
         if not any(inside(plain, folder) for folder in self.allowed):
+            # "Copy as path" on Windows adds quotes, and copied text often begins with a space.
+            plain = Path(os.path.normpath(text.strip().strip('"')))
+        if not any(inside(plain, folder) for folder in self.allowed):
             raise refused
         try:
             path = plain.resolve()  # follows links, which could lead anywhere
@@ -185,16 +189,22 @@ class Folders:
             raise Refused(f"Hidden files and folders can't be used here: {text}", 403)
         return path
 
-    def list(self, text):
-        """Return what is in a folder, for the file chooser. Leaves out whatever check would refuse."""
+    def list(self, text, words=""):
+        """Return what is in a folder, for the file chooser. Leaves out whatever check would refuse.
+
+        Only names that contain words are listed, so that every file can be found in a folder with too many to show.
+        """
         if not text:
             return {"path": "", "parent": None, "cut": False, "entries": [
                 {"name": str(folder), "path": str(folder), "folder": True} for folder in self.allowed]}
         folder = self.check(text)
+        words = words.strip().lower() if isinstance(words, str) else ""
         entries = []
         try:
             with os.scandir(folder) as found:
                 for entry in found:
+                    if words not in entry.name.lower():
+                        continue
                     try:
                         info = entry.stat()
                         if entry.is_symlink():
@@ -247,7 +257,9 @@ def build_arguments(script, values, folders):
         if option["flag"] or option["kind"] != "text":
             given = [item for item in given if item]
         if option["required"] and not given:
-            raise Refused(f"Fill in {option['name'].replace('_', ' ')}.")
+            missing = {"file": "Choose a file first.", "any": "Choose a file or folder first.",
+                       "folder": "Choose a folder first.", "new_folder": "Choose a folder first."}
+            raise Refused(missing.get(option["kind"], f"Fill in {option['name'].replace('_', ' ')}."))
         if option["kind"] in PATH_KINDS:
             given = [str(folders.check(item)) for item in given]
         if option["flag"]:
@@ -283,6 +295,10 @@ class Job:
                                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, env=environment, **group)
         except (OSError, ValueError) as error:
+            # Windows allows about 32,000 characters in a command, and calls this error 206.
+            if getattr(error, "winerror", None) == 206 or getattr(error, "errno", None) == errno.E2BIG:
+                raise Refused("These are too many files for one run. Choose fewer, and run it again for the rest.") \
+                    from None
             raise Refused(f"The script couldn't be started: {error}") from None
         self.reader = threading.Thread(target=self.read, daemon=True)
         self.reader.start()
@@ -460,7 +476,10 @@ class Handler(BaseHTTPRequestHandler):
         """Print what someone did, with the time and their address."""
         # A line break in a name could pass for another line of this list, and other codes could change the terminal.
         text = "".join(char if char.isprintable() else repr(char)[1:-1] for char in text)
-        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.client_address[0]} {text}", flush=True)
+        try:
+            print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {self.client_address[0]} {text}", flush=True)
+        except OSError:
+            pass  # the terminal was closed, or its disk is full. That must not look as if the request failed.
 
     def send(self, status, body, kind="application/json", headers=()):
         """Send a whole answer."""
@@ -571,7 +590,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.set_cookie(headers, "", 0)
                 return {}
             if self.path == "/api/files":
-                return runner.folders.list(data.get("path"))
+                return runner.folders.list(data.get("path"), data.get("filter"))
             if self.path == "/api/jobs":
                 job = runner.start(data.get("script"), data.get("values"))
                 self.log(f"started: {job.command}")
@@ -671,7 +690,12 @@ def main():
         sys.exit("Stopped.")
     except subprocess.CalledProcessError:
         sys.exit("Error: one of the scripts can't be loaded (see the message above)")
+    except EOFError:
+        sys.exit("Error: there is no terminal to type a password in")
     except OSError as error:
+        if error.errno == errno.EADDRINUSE:
+            sys.exit(f"Error: port {args.port} is in use, perhaps by a web app that is still running. "
+                     "Stop that one, or choose another port with --port")
         sys.exit(f"Error: {error}")
 
     print(f"On this computer: http://localhost:{server.server_port}")

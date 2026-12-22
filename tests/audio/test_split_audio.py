@@ -1,9 +1,12 @@
+import argparse
 import os
 import unittest
+from unittest import mock
 
 from tests.audio.recordings import AudioScriptTest, recording
 from tests.video.media import ffmpeg, probe
 
+import split_audio
 from split_audio import file_name, nearest_pause
 
 
@@ -64,6 +67,22 @@ class SplitAudioTest(AudioScriptTest):
             self.assertAlmostEqual(info["seconds"], seconds, delta=0.15)
             self.assertEqual(info["format"]["tags"]["title"], title)
             self.assertEqual(info["format"]["tags"]["track"], f"{names.index(name) + 1}/3")
+
+    def test_never_replaces_files_of_another_run(self):
+        # Such as when the web app runs it twice at once.
+        taken = self.dir / "out" / "speech-02.wav"
+        write_parts = split_audio.write_parts
+
+        def slowly(*args):
+            write_parts(*args)
+            taken.write_text("theirs")
+
+        args = argparse.Namespace(inputs=[recording()], output=self.dir / "out", overwrite=False, parts=2, every=None,
+                                  chapters=False)
+        with mock.patch.object(split_audio, "write_parts", slowly), \
+                self.assertRaisesRegex(split_audio.VideoError, "in the meantime"):
+            split_audio.split(recording(), args)
+        self.assertEqual((self.names(), taken.read_text()), (["out/speech-02.wav"], "theirs"))
 
     def test_never_replaces_files_unasked(self):
         taken = self.dir / "out" / "speech-02.wav"

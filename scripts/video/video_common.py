@@ -268,6 +268,9 @@ def safe_output(target, sources, overwrite):
         yield partial
         if not partial.is_file() or not partial.stat().st_size:
             raise VideoError("ffmpeg produced nothing")
+        # Another run can have made it in the meantime, such as one with other options from the web app.
+        if os.path.lexists(target) and not overwrite:
+            raise VideoError(f"{target} was made by something else in the meantime (add --overwrite to replace it)")
         os.replace(partial, target)
         WRITTEN.append(target)
     finally:
