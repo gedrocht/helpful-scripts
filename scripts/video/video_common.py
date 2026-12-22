@@ -18,6 +18,8 @@ FILL_GAPS = "aresample=async=1:first_pts=0"
 MP4_TYPES = (".mp4", ".m4v", ".mov")
 # Subtitles that can be converted to another kind. Others, such as those from DVDs, are pictures.
 TEXT_SUBTITLES = {"subrip", "ass", "ssa", "webvtt", "mov_text", "text"}
+# Exit codes of a program that touched memory that isn't its own: on Linux and Mac, and on Windows.
+CRASHES = {-11, -7, -6, 0xC0000005, 0xC0000374}
 WRITTEN = []  # results saved by this run
 # How ffprobe names the brightness curves of HDR10 and HLG.
 HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
@@ -25,6 +27,10 @@ HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
 
 class VideoError(Exception):
     """A problem worth explaining to the user in one line."""
+
+
+class CrashError(VideoError):
+    """ffmpeg itself crashed, instead of saying what is wrong."""
 
 
 def require(tool, package=None):
@@ -160,6 +166,13 @@ class Media:
                 return rate
         return Fraction(30)
 
+    def rotation(self):
+        """Degrees that a player turns the picture by, because the file says so. Phones film sideways this way."""
+        rotation = self.video.get("tags", {}).get("rotate", 0)
+        for item in self.video.get("side_data_list", []):
+            rotation = item.get("rotation", rotation)
+        return round(float(rotation)) % 360
+
     def display_size(self):
         """Width and height as shown, after rotation and pixel shape."""
         width, height = self.video["width"], self.video["height"]
@@ -169,10 +182,7 @@ class Media:
             shape = Fraction(1)
         if shape > 0:
             width = round(width * shape)
-        rotation = self.video.get("tags", {}).get("rotate", 0)
-        for item in self.video.get("side_data_list", []):
-            rotation = item.get("rotation", rotation)
-        if round(float(rotation)) % 180:
+        if self.rotation() % 180:
             width, height = height, width
         return width, height
 
@@ -228,7 +238,10 @@ def ffmpeg(*args):
     # much later than another, unless it may hold more of them.
     *options, output = args
     command += [*map(option, options), "-max_muxing_queue_size", "9999", str(output)]
-    if subprocess.run(command).returncode:
+    code = subprocess.run(command).returncode
+    if code in CRASHES:
+        raise CrashError("ffmpeg crashed. Try again, or try another version of ffmpeg")
+    if code:
         raise VideoError("ffmpeg failed (see the messages above)")
 
 
@@ -300,6 +313,70 @@ def audio_codec(extension, channels):
     if kind == ".wav":
         return ["pcm_s16le", None]
     return ["aac", f"{min(384, max(128, 64 * channels))}k"]
+
+
+def audio_options(tracks, extension):
+    """Options that encode each of these audio tracks in the way that suits the output file type."""
+    options = []
+    for index, track in enumerate(tracks):
+        codec, bitrate = audio_codec(extension, track.get("channels", 2))
+        options += [f"-c:a:{index}", codec, *([f"-b:a:{index}", bitrate] if bitrate else [])]
+    return options
+
+
+def filter_value(text):
+    """Return text, such as a path, so that it can be used as a value inside a filter graph."""
+    # ffmpeg takes a value apart twice: first the whole graph, and then the options of the filter.
+    for special in ("\\':", "\\'[],;"):
+        text = re.sub(f"[{re.escape(special)}]", r"\\\g<0>", str(text))
+    return text
+
+
+def has_filter(name):
+    """Tell whether this ffmpeg has a filter. Some are left out of some builds."""
+    listed = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], stdin=subprocess.DEVNULL, capture_output=True)
+    return re.search(rf"^ *\S+ +{name} ", listed.stdout.decode("utf-8", "replace"), re.M) is not None
+
+
+def plain_copy(path, folder):
+    """Copy a picture into a folder under a plain name, and return that path. Raise VideoError if it isn't a file."""
+    # ffmpeg takes a % in the name of a picture for a series of pictures, and some versions don't find it then.
+    path = Path(path)
+    if not path.is_file():
+        raise VideoError(f"file not found: {path}")
+    copy = Path(folder, f"picture{path.suffix}")
+    shutil.copyfile(str(path), str(copy))
+    return copy
+
+
+def even(value):
+    """Round to an even number of at least 2, because most encoders need even sides."""
+    return max(2, round(value / 2) * 2)
+
+
+def redraw(media, target, graph, args, sources=(), inputs=()):
+    """Save a copy of a video with a changed picture, and with its sound.
+
+    graph is a filter graph that turns [in] into [out]. [in] is upright, with square pixels and the even size that
+    even_size returns. sources are more files that must not be replaced, and inputs is what else ffmpeg has to open.
+    """
+    require_type(target, ".mp4", ".mkv", ".mov")
+    media.warn_if_hdr()
+    media.warn_if_subtitles()
+    width, height = even_size(media)
+    graph = (f"[0:V:0]scale={width}:{height},setsar=1[in];{graph};"
+             "[out]scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p[v]")
+    with safe_output(target, [*sources, media.path], args.overwrite) as partial:
+        ffmpeg("-i", media.source, *inputs, "-filter_complex", graph, "-map", "[v]", "-map", "0:a?", *h264(),
+               *audio_options(media.audio, target.suffix), "-movflags", "+faststart", partial)
+    width, height = Media(target).display_size()
+    report(target, f", {width}x{height}")
+    check_length(target, media.length([media.video, *media.audio]))
+
+
+def even_size(media):
+    """Width and height of a video as shown, rounded to even numbers."""
+    return tuple(map(even, media.display_size()))
 
 
 def track_names(tracks):

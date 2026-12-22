@@ -930,6 +930,147 @@
    "description": "Start one of these",
    "item": [
     {
+     "name": "Add captions to a video, from a subtitle file or as one text, always visible or to switch on in the player",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Add captions to a video, from a subtitle file or as one text, always visible or to switch on in the player.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/add_captions/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "add_captions",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"input\": \"/home/you/Videos/talk.mp4\",\n  \"captions\": \"text\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Put a logo or a line of text on videos",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Put a logo or a line of text on videos.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/add_watermark/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "add_watermark",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ],\n  \"image\": \"text\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Remove the sound of videos, replace it, or put music under it",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Remove the sound of videos, replace it, or put music under it. The picture is copied without loss.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/change_sound/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "change_sound",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ],\n  \"mute\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
      "name": "Speed up or slow down videos",
      "request": {
       "method": "POST",
@@ -1044,6 +1185,53 @@
         "v1",
         "scripts",
         "compress_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Convert videos to another file type or codec, such as MP4, WebM, H.265, AV1 or ProRes",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Convert videos to another file type or codec, such as MP4, WebM, H.265, AV1 or ProRes.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/convert_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "convert_video",
         "runs"
        ]
       },
@@ -1212,6 +1400,53 @@
      ]
     },
     {
+     "name": "Make a video from pictures, with music if you like",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Make a video from pictures, with music if you like.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/make_slideshow/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "make_slideshow",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
      "name": "Make one picture with frames from across a video, to see what is in it",
      "request": {
       "method": "POST",
@@ -1259,7 +1494,7 @@
      ]
     },
     {
-     "name": "Cut a part out of a video",
+     "name": "Cut off the black bars around videos",
      "request": {
       "method": "POST",
       "header": [
@@ -1268,7 +1503,195 @@
         "value": "application/json"
        }
       ],
-      "description": "Cut a part out of a video.",
+      "description": "Cut off the black bars around videos.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/remove_black_bars/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "remove_black_bars",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Resize videos to a standard resolution such as 720p or 4K, or to a shape such as 9:16 for phones",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Resize videos to a standard resolution such as 720p or 4K, or to a shape such as 9:16 for phones.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/resize_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "resize_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Turn or mirror videos, such as one that was filmed sideways",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Turn or mirror videos, such as one that was filmed sideways.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/rotate_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "rotate_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"turn\": \"right\",\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Calm down shaky videos",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Calm down shaky videos.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/stabilize_video/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "stabilize_video",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Keep one part of a video, or remove parts from it",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Keep one part of a video, or remove parts from it.",
       "url": {
        "raw": "{{address}}/api/v1/scripts/trim_video/runs",
        "host": [
@@ -1285,6 +1708,53 @@
       "body": {
        "mode": "raw",
        "raw": "{\n  \"input\": \"/home/you/Videos/talk.mp4\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (pm.response.code === 201) pm.collectionVariables.set(\"run\", pm.response.json().id);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "description": "Change the look of videos, with effects such as posterize, dither, fisheye, cartoon and VHS.",
+      "url": {
+       "raw": "{{address}}/api/v1/scripts/video_effects/runs",
+       "host": [
+        "{{address}}"
+       ],
+       "path": [
+        "api",
+        "v1",
+        "scripts",
+        "video_effects",
+        "runs"
+       ]
+      },
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"effect\": \"posterize\",\n  \"inputs\": [\n    \"/home/you/Videos/talk.mp4\"\n  ]\n}",
        "options": {
         "raw": {
          "language": "json"

@@ -38,7 +38,8 @@ class DescribeTest(unittest.TestCase):
         # folder, teach describe.kind_of about it. Add it here only if it is really just text.
         self.assertEqual(self.kinds("text"), {"bulk_rename.find", "bulk_rename.replace", "prune_backups.name",
                                               "check_server.service", "clean_table.unique", "clean_table.sort",
-                                              "clean_table.column"})
+                                              "clean_table.column", "trim_video.remove", "add_captions.text",
+                                              "add_captions.language", "add_watermark.text"})
 
     def test_paths_are_recognized(self):
         self.assertEqual(self.kinds("folder", "new_folder", "any"), {
@@ -56,6 +57,10 @@ class DescribeTest(unittest.TestCase):
         self.assertEqual((fps["kind"], fps["min"], fps["max"], fps["whole"], fps["default"]), ("number", 1, 50, True, 12))
         self.assertEqual(self.option("trim_video", "end")["kind"], "time")
         self.assertEqual(self.option("clean_audio", "hum")["choices"], ["50", "60"])
+        effect = self.option("video_effects", "effect")
+        self.assertEqual(set(effect["meanings"]), set(effect["choices"]))
+        self.assertEqual(self.scripts["video_effects"]["note"], "")
+        self.assertEqual(self.option("video_effects", "strength")["max"], 100)
         self.assertTrue(self.option("check_server", "service")["repeat"])
         self.assertTrue(self.option("find_space", "folder")["required"])  # its default is the whole disk
         every, parts = self.option("split_audio", "every"), self.option("split_audio", "parts")

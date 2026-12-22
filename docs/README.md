@@ -30,11 +30,21 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [compress_video](video/compress_video.md) | Make videos smaller |
 | [level_audio](video/level_audio.md) | Even out loud and quiet sound |
 | [change_speed](video/change_speed.md) | Speed up or slow down videos |
-| [trim_video](video/trim_video.md) | Cut a part out of a video |
+| [trim_video](video/trim_video.md) | Keep one part of a video, or remove parts |
 | [join_videos](video/join_videos.md) | Join videos end to end |
 | [extract_audio](video/extract_audio.md) | Save the sound as an audio file |
 | [preview_sheet](video/preview_sheet.md) | Make one picture with frames from across a video |
 | [check_videos](video/check_videos.md) | Find damaged or cut-off videos |
+| [convert_video](video/convert_video.md) | Convert videos to another file type or codec |
+| [resize_video](video/resize_video.md) | Resize videos to a standard resolution or another shape |
+| [add_captions](video/add_captions.md) | Add captions to a video |
+| [video_effects](video/video_effects.md) | Change the look of videos with effects |
+| [change_sound](video/change_sound.md) | Remove or replace the sound, or add music |
+| [rotate_video](video/rotate_video.md) | Turn or mirror videos |
+| [stabilize_video](video/stabilize_video.md) | Calm down shaky videos |
+| [add_watermark](video/add_watermark.md) | Put a logo or text on videos |
+| [remove_black_bars](video/remove_black_bars.md) | Cut off black bars |
+| [make_slideshow](video/make_slideshow.md) | Make a video from pictures |
 
 | Audio scripts | |
 | --- | --- |

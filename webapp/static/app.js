@@ -9,17 +9,23 @@ const NAMES = {
   inputs: "Files", input: "File", paths: "Videos or folders", output: "Save as", overwrite: "Replace an earlier result",
   min_size: "Smallest size in bytes", find: "Find", replace: "Replace with", regex: "Regular expression",
   target_mb: "Fit under this many MB", max_mb: "Fit under this many MB", fps: "Frames per second", by: "Sort by",
-  top: "How many to show", low_cut: "Low cut in Hz", max_size: "Longest side in pixels", size: "Shorter side in pixels",
+  top: "How many to show", low_cut: "Low cut in Hz", max_size: "Longest side in pixels", size: "Size",
   every: "Length of each part", parts: "Number of parts", hum: "Mains hum in Hz", all: "List the good ones too",
   latest: "Newest to keep", daily: "Days", weekly: "Weeks", monthly: "Months", loudness: "Loudness in LUFS",
   pause: "Longest pause in seconds", threshold: "Quiet below, in dB", disk: "Disk limit in percent",
   memory: "Memory limit in percent", load: "Load limit per core", service: "Services that must run",
   first: "First folder", second: "Folder to compare it with", to: "Type of the result", unique: "One row for each",
+  colors: "Number of colors", dither: "How to imitate missing colors", try_at: "Only one picture, from this time",
+  language: "Language in three letters", opacity: "Opacity in percent", box: "Box behind the letters", turn: "Direction",
+  darkness: "How bright the bars may be", volume: "Volume of the new sound in percent", remove: "Parts to leave out",
+  tall: "Taller than wide", sound: "New sound", keep: "Keep the old sound too", bounce: "Forward and then backward",
   sort: "Sort by", column: "Columns to keep", excel: "Mark it for Excel",
 };
 const CHOICES = {mp3: "MP3", m4a: "M4A", flac: "FLAC", wav: "WAV", jpg: "JPEG", png: "PNG", webp: "WebP",
   csv: "CSV", tsv: "TSV", json: "JSON", jsonl: "JSON Lines", md: "Markdown",
-  h264: "H.264", h265: "H.265", veryfast: "Very fast", veryslow: "Very slow"};
+  mp4: "MP4", mkv: "MKV", webm: "WebM", mov: "MOV", avi: "AVI", ts: "TS", "4k": "4K", "8k": "8K",
+  h264: "H.264", h265: "H.265", vp9: "VP9", av1: "AV1", prores: "ProRes", dnxhr: "DNxHR", mpeg4: "MPEG-4", ffv1: "FFV1",
+  vhs: "VHS", veryfast: "Very fast", veryslow: "Very slow"};
 const STATES = {running: "Running", done: "Finished", failed: "Finished with a problem", stopped: "Stopped"};
 const OLD_PREVIEW = "You changed the options after this preview. Preview again to apply them.";
 const API = "/api/v1";
@@ -45,7 +51,8 @@ const label = (option) => NAMES[option.name] || title(option.name);
 const sentence = (text) => text && text[0].toUpperCase() + text.slice(1) + (/[.!?)]$/.test(text) ? "" : ".");
 // The scripts describe themselves for the command line. These parts mean nothing here.
 const plain = (text) => text.replace(/Shows a preview unless --apply is given\./, "Shows a preview first.")
-  .replace(/\b([a-z_]+)\.py\b/g, (_, id) => title(id)).replace(/; can be repeated$/, "").replace("h265", "H.265")
+  .replace(/\b([a-z_]+)\.py\b/g, (_, id) => title(id)).replace(/; can be repeated$/, "")
+  .replace(/--([a-z][a-z-]*)/g, (_, name) => `“${label({name: name.replaceAll("-", "_")})}”`).replace("h265", "H.265")
   .replace(/^default: \S+$/, "").replace(/ \(default: [^()\s]+\)$/, "").replace(/\(default: [^()\s,]+, /, "(");
 const scriptById = (id) => state.scripts.find((script) => script.id === id);
 
@@ -182,12 +189,14 @@ function makeField(option) {
       clear: () => { box.checked = false; }};
   }
   if (option.kind === "choice") {
-    const normal = option.default === null ? "" : String(option.default);
+    // A choice that has to be made starts with the first one, and is always sent.
+    const normal = option.default !== null ? String(option.default) : option.required ? option.choices[0] : "";
     const box = el("select", {id, ...about}, normal ? null : el("option", {value: ""}, "No change"),
-      option.choices.map((choice) => el("option", {value: choice}, CHOICES[choice] || title(choice))));
+      option.choices.map((choice) => el("option", {value: choice},
+        (CHOICES[choice] || title(choice)) + (option.meanings[choice] ? `: ${option.meanings[choice]}` : ""))));
     if (option.name === "hum" && !normal) box.options[0].textContent = "Leave it";
     box.value = normal;
-    return {node: wrap(box), box, get: () => (box.value === normal ? undefined : box.value),
+    return {node: wrap(box), box, get: () => (box.value === normal && !option.required ? undefined : box.value),
       set: (value) => { box.value = value; }, clear: () => { box.value = normal; }};
   }
   if (option.many) return fileList(option, id, help);

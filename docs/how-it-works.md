@@ -23,6 +23,7 @@ A script holds only what is special about its own job. Everything that several s
 | --- | --- | --- |
 | `files_common.py` | Folder names that are typed wrong, output that is cut off, stopping halfway | The file scripts, `sort_photos.py`, `summarize_table.py` and the `helpful` command |
 | `video_common.py` | Starting ffmpeg, naming results, saving them safely | The video, audio, image and data scripts |
+| `effects_common.py` | The effects, each as a filter for ffmpeg | `video_effects.py` |
 | `audio_common.py` | Finding the pauses in a recording | The audio scripts |
 | `image_common.py` | Reading the hidden details in pictures | The image scripts |
 | `table_common.py` | Reading and writing CSV, TSV and JSON | The data scripts |

@@ -42,6 +42,32 @@ def mean_volume(path, start, length):
     return float(text.split("mean_volume:")[1].split("dB")[0])
 
 
+def colors(path, at=0, columns=1, rows=1):
+    """Red, green and blue of parts of the picture at a time, row by row. Each part is one average color."""
+    result = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(at), "-i", str(path), "-frames:v", "1", "-vf",
+         f"format=rgb24,scale={columns}:{rows}:flags=area", "-f", "rawvideo", "-"], check=True, stdout=subprocess.PIPE)
+    return [tuple(result.stdout[place:place + 3]) for place in range(0, len(result.stdout), 3)]
+
+
+def sides(path):
+    """Width and height of the picture as it is stored."""
+    video = next(stream for stream in probe(path)["streams"] if stream["codec_type"] == "video")
+    return video["width"], video["height"]
+
+
+def turn(source, target):
+    """Copy a video with a note that says it has to be turned by a quarter, as phones do."""
+    try:
+        ffmpeg("-display_rotation", 90, "-i", source, "-c", "copy", target)
+    except subprocess.CalledProcessError:  # the way of ffmpeg 4.2
+        ffmpeg("-i", source, "-c", "copy", "-metadata:s:v:0", "rotate=90", target)
+
+
+def codecs(path):
+    return [stream["codec_name"] for stream in probe(path)["streams"]]
+
+
 def silences(path):
     """Times when silence starts or ends, with gaps in the sound counted as silence."""
     text = ffmpeg_says("-i", path, "-vn", "-af", "aresample=async=1:first_pts=0,silencedetect=d=0.5")

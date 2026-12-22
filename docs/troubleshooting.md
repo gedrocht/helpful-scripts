@@ -152,6 +152,14 @@ The original is probably damaged or was cut off while copying. Check the result 
 
 The new file would have been bigger. Try `--quality low` or `--size 720`.
 
+### "this ffmpeg was built without ..."
+
+Some versions of ffmpeg leave parts out. The one from Ubuntu (`sudo apt install ffmpeg`) has everything that the scripts need. On Windows, choose a build that is called "full".
+
+### "ffmpeg crashed"
+
+That is a bug in ffmpeg and not in your video. It often works the second time. If it doesn't, install another version.
+
 ### "is too small for a video this long"
 
 Raise `--target-mb`, or trim the video first. A smaller `--size` doesn't help here, because the limit leaves too little for each second.
