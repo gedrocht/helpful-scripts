@@ -16,7 +16,7 @@ class AddWatermarkTest(VideoScriptTest):
 
     def where(self, name):
         """The numbers of the parts that aren't black, counted from the top left of three rows of three."""
-        return [place for place, color in enumerate(colors(self.dir / name, 0.9, 3, 3)) if sum(color) > 8]
+        return [place for place, color in enumerate(colors(self.dir / name, 0.9, 3, 3)) if sum(color) > 3]  # thin fonts leave little light
 
     def test_places(self):
         for number, place in enumerate(("top-left", "top-right", "bottom-left", "bottom-right", "center")):
@@ -38,6 +38,7 @@ class AddWatermarkTest(VideoScriptTest):
         self.assertIn("required", self.run_script("add_watermark.py", "a.mp4", ok=False))
         text = self.run_script("add_watermark.py", "a.mp4", "--image", self.tone, ok=False)
         self.assertIn("isn't a picture", text)
+        self.assertIn("the text is empty", self.run_script("add_watermark.py", "a.mp4", "--text", " ", ok=False))
 
 if __name__ == "__main__":
     unittest.main()

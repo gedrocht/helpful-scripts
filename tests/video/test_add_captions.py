@@ -35,7 +35,7 @@ class AddCaptionsTest(VideoScriptTest):
 
     def test_text(self):
         for position in ("top", "middle", "bottom"):
-            self.caption("--text", "It's 100%: [a], {b}; c\\nsecond line", "--start", 1, "--end", 2, "--position", position)
+            self.caption("--text", "It's 100%: [a], (b); c\\nsecond line", "--start", 1, "--end", 2, "--position", position)
             self.assertEqual([self.rows(at) for at in (0.5, 1.5, 2.5)], [[], [position], []])
         self.caption("--text", "always")
         self.assertEqual([self.rows(at) for at in (0, 2.8)], [["bottom"], ["bottom"]])
@@ -61,6 +61,11 @@ class AddCaptionsTest(VideoScriptTest):
         for name, codec in (("a.srt", "subrip"), ("a.ass", "ass")):
             self.run_script("add_captions.py", "a.mp4", "--captions", name, "--switchable", "-o", "a.mkv", "--overwrite")
             self.assertEqual(codecs(self.dir / "a.mkv"), ["h264", codec])
+        # Not every type can be copied into an MP4 file.
+        ffmpeg("-f", "lavfi", "-i", "color=black:s=320x180:r=10:d=1", "-f", "lavfi", "-i", "sine=d=1", "-c:v", "libvpx-vp9",
+               "-c:a", "libopus", self.dir / "b.webm")
+        self.run_script("add_captions.py", "b.webm", "--captions", "a.srt", "--switchable")
+        self.assertEqual(codecs(self.dir / "b-captions.mkv"), ["vp9", "opus", "subrip"])
         self.caption("--captions", "a.ass")
         self.assertEqual(self.rows(1.5), ["bottom"])
 
@@ -70,6 +75,7 @@ class AddCaptionsTest(VideoScriptTest):
                               (["--captions", "missing.srt"], "file not found"),
                               (["--captions", "empty.srt"], "there are no captions"),
                               (["--captions", "words.srt"], "there are no captions"), (["--text", " "], "the text is empty"),
+                              (["--text", "a {b} c"], "can't show {"),
                               (["--text", "a", "--start", 5], "must be after"),
                               (["--text", "a", "--switchable", "--language", "English"], "three letters")):
             with self.subTest(args):

@@ -14,6 +14,8 @@ PLACES = {"top-left": ("M", "M"), "top-right": ("W-w-M", "M"), "bottom-left": ("
 
 def mark(path, args):
     """Save one video with a logo or text on it."""
+    if args.text is not None and not args.text.strip():
+        raise VideoError("the text is empty")
     media = Media(path)
     media.need_video()
     width, height = even_size(media)

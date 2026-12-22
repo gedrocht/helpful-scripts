@@ -1,3 +1,4 @@
+import shutil
 import unittest
 
 from tests.video.media import VideoScriptTest, colors, ffmpeg, sides, turn
@@ -29,6 +30,16 @@ class RotateVideoTest(VideoScriptTest):
         self.assertNotEqual(shown, "RGBW")
         self.run_script("rotate_video.py", "around", "b.mp4")
         self.assertEqual(self.corners("b-around.mp4"), shown[::-1])
+
+    def test_never_replaces_another_input(self):
+        (self.dir / "in").mkdir()
+        for name in ("in/a.mp4", "a-mirror.mp4"):
+            shutil.copy(str(self.clip), str(self.dir / name))
+        before = (self.dir / "a-mirror.mp4").read_bytes()
+        text = self.run_script("rotate_video.py", "mirror", "in/a.mp4", "a-mirror.mp4", "-o", self.dir, "--overwrite", ok=False)
+        self.assertIn("would replace the original", text)
+        self.assertEqual((self.dir / "a-mirror.mp4").read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()
