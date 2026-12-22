@@ -5,7 +5,7 @@ from pathlib import Path
 
 from audio_common import as_stereo, open_audio
 from video_common import (FILL_GAPS, VideoError, add_output_arguments, audio_codec, check_length, choose_output, ffmpeg,
-                          number, report, require_type, run, safe_output)
+                          has_filter, number, report, require_type, run, safe_output)
 
 TYPES = (".mp3", ".m4a", ".opus", ".ogg", ".flac", ".wav")
 
@@ -15,9 +15,12 @@ def after_each_other(lengths, overlap):
     count = len(lengths)
     if not overlap:
         return "".join(f"[s{index}]" for index in range(count)) + f"concat=n={count}:v=0:a=1[out]", sum(lengths)
-    graph, last = [], "s0"
+    # In ffmpeg 4.2, a short blend loses the whole first file or crashes when the sound arrives in big pieces.
+    # afifo cures that. Newer versions don't need it, and the newest ones don't have it.
+    wait = "afifo" if has_filter("afifo") else "anull"
+    graph, last = [f"[s{index}]{wait}[w{index}]" for index in range(count)], "w0"
     for index in range(1, count):
-        graph.append(f"[{last}][s{index}]acrossfade=d={overlap:.3f}:c1=tri:c2=tri[j{index}]")
+        graph.append(f"[{last}]{wait}[p{index}];[p{index}][w{index}]acrossfade=d={overlap:.3f}:c1=tri:c2=tri[j{index}]")
         last = f"j{index}"
     return ";".join(graph) + f";[{last}]anull[out]", sum(lengths) - overlap * (count - 1)
 
@@ -34,6 +37,8 @@ def join(args):
         except VideoError as error:
             raise VideoError(f"{path}: {error}") from None
     lengths = [media.duration for media in found]
+    if 0 < args.crossfade < 0.01:
+        raise VideoError("--crossfade must be 0, or at least 0.01 seconds")
     if args.crossfade and min(lengths[1:-1], default=99999) < args.crossfade * 2 or min(lengths) < args.crossfade:
         raise VideoError("--crossfade is too long for the shortest file")
     kind = args.inputs[0].suffix.lower()

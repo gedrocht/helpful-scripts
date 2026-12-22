@@ -43,7 +43,7 @@ class PillowCommonTest(ScriptTest):
         self.assertEqual(pillow_common.on_background(Image.new("RGB", (2, 2), "red")).getpixel((0, 0)), (255, 0, 0))
 
     def test_too_big_for_webp(self):
-        with self.assertRaisesRegex(VideoError, "can't save this picture as WEBP"):
+        with self.assertRaisesRegex(VideoError, "at most 16383 pixels"):
             pillow_common.save_picture(Image.new("RGB", (16500, 1)), self.dir / "a.webp", "-new",
                                        Namespace(output=None, overwrite=False), [])
         self.assertEqual(self.names(), [])

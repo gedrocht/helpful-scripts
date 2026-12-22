@@ -28,7 +28,8 @@ class TrimAudioTest(AudioScriptTest):
         self.assertEqual((sorted(result["kinds"]), result["format"]["tags"]["artist"]), (["audio", "video"], "Someone"))
 
     def test_refusals(self):
-        for args, message in (([], "give --start"), (["--start", 9], "past the end"), (["--start", 2, "--end", 1], "must be after"),
+        for args, message in (([], "give --start"), (["--start", 9], "past the end"),
+                              (["--start", 1, "--end", 1.0001], "too short"), (["--start", 2, "--end", 1], "must be after"),
                               (["--fade-in", 2, "--fade-out", 2], "longer than the part")):
             with self.subTest(message):
                 self.assertIn(message, self.run_script("trim_audio.py", self.tone, *args, "-o", "a.wav", ok=False))

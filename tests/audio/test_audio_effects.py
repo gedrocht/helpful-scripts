@@ -38,6 +38,13 @@ class AudioEffectsTest(AudioScriptTest):
                     self.assertGreater(probe(target)["seconds"], 3 / faster - 0.1)
                     self.assertGreater(self.loudest(target), -30)  # still there
 
+    def test_silence_stays_silent(self):
+        ffmpeg("-f", "lavfi", "-i", "aevalsrc=0|0:s=44100:d=1", self.dir / "quiet.wav")
+        for effect in EFFECTS:
+            with self.subTest(effect):
+                self.run_script("audio_effects.py", effect, "quiet.wav", "-o", "out.wav", "--overwrite")
+                self.assertLess(self.loudest(self.dir / "out.wav"), -80)
+
     def test_the_script(self):
         self.run_script("audio_effects.py", "telephone", self.source)
         self.run_script("audio_effects.py", "nightcore", self.source, "--strength", 100, "-o", "fast.mp3")

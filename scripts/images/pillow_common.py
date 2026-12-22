@@ -34,6 +34,8 @@ def save_picture(picture, source, label, args, sources):
     kind = FORMATS.get(target.suffix.lower())
     if not kind:
         raise VideoError(f"can't write {target.suffix} files; use .jpg, .png or .webp")
+    if kind == "WEBP" and max(picture.size) > 16383:
+        raise VideoError("a WebP can be at most 16383 pixels wide and high; use .jpg or .png")
     options = {"JPEG": {"quality": 92, "subsampling": 0}, "WEBP": {"quality": 90}, "PNG": {}}[kind]
     if picture.info.get("icc_profile"):
         options["icc_profile"] = picture.info["icc_profile"]
@@ -42,6 +44,6 @@ def save_picture(picture, source, label, args, sources):
     with safe_output(target, sources, args.overwrite) as partial:
         try:
             picture.save(str(partial), kind, **options)
-        except (ValueError, OSError) as error:  # such as a WebP above 16383 pixels, or a full disk
+        except (ValueError, OSError) as error:  # such as a full disk
             raise VideoError(f"can't save this picture as {kind} ({error})") from None
     print(f"{target} ({picture.width}x{picture.height})", flush=True)

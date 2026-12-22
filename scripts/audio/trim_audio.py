@@ -19,6 +19,8 @@ def trim(args):
     if end <= args.start:
         raise VideoError("--end must be after --start")
     length = end - args.start
+    if length < 0.01:
+        raise VideoError("that part is too short; it must last at least 0.01 seconds")
     if args.fade_in + args.fade_out > length:
         raise VideoError(f"the fades are longer than the part, which lasts {length:.1f} s")
     kind = media.path.suffix.lower()
