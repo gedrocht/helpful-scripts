@@ -227,13 +227,13 @@ function makeField(option) {
   field.get = () => {
     // Anything that isn't a number goes to the script as it is, because its own message explains the mistake.
     if (option.kind === "number" && /^\s*-?\d+(\.\d+)?\s*$/.test(box.value)) return Number(box.value);
-    if (option.repeat) {
-      const parts = box.value.split(/[\s,]+/).filter(Boolean);
+    if (option.repeat) { // only at commas, because names of columns have spaces
+      const parts = box.value.split(",").map((part) => part.trim()).filter(Boolean);
       return parts.length ? parts : undefined;
     }
     return box.value || (option.kind === "text" && !option.flag ? "" : undefined);
   };
-  if (option.repeat) box.placeholder = "nginx, ssh";
+  if (option.repeat) box.placeholder = "With a comma between them";
   return field;
 }
 
@@ -364,7 +364,7 @@ function showResults(run) {
     const address = `${API}/runs/${run.id}/results/${file.number}`;
     const kind = index < MOST_SHOWN ? (file.type || "").split("/")[0] : "";
     // If this browser can't show it after all, such as a video in H.265 or ProRes, the link is still there.
-    const failed = (event) => event.target.replaceWith(el("p", {className: "soft"}, "This browser can't show this file."));
+    const failed = (event) => event.target.replaceWith(el("p", {className: "soft"}, "This browser can't show this file, or it is no longer there."));
     const view = kind === "image" ? el("a", {href: address, target: "_blank", rel: "noopener"},
       el("img", {src: address, alt: file.name, loading: "lazy", onerror: failed}))
       : kind === "video" ? el("video", {src: address, controls: true, preload: "metadata", "aria-label": file.name, onerror: failed})

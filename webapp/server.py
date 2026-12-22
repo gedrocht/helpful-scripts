@@ -887,19 +887,22 @@ class Handler(BaseHTTPRequestHandler):
         """Send a file that a run made, or the part of it that was asked for, which players need to jump around."""
         path, file = self.server.runner.find(run).results.open(number)
         with file:
-            size = os.fstat(file.fileno()).st_size
-            first, last = part_of(self.headers.get("Range", ""), size)
+            state = os.fstat(file.fileno())
+            size, version = state.st_size, f'"{state.st_mtime_ns:x}-{state.st_size:x}"'
+            # Someone who goes on with an old download gets the whole file if it has changed, and not two mixed halves.
+            same = self.headers.get("If-Range", version) == version
+            part = part_of(self.headers.get("Range", ""), size) if same else None
+            first, last = part or (0, size - 1)
             kind = SHOWN.get(path.suffix.lower())
             way = "inline" if kind and parse_qs(self.query).get("download") != ["1"] else "attachment"
-            headers = [("Accept-Ranges", "bytes"), ("Content-Length", str(last - first + 1)),
+            headers = [("Accept-Ranges", "bytes"), ("ETag", version), ("Content-Length", str(last - first + 1)),
                        ("Content-Disposition", f"{way}; filename*=UTF-8''{quote(path.name, safe='', errors='replace')}")]
-            if first > last and size:
+            if part and first > last:
                 self.extra.append(("Content-Range", f"bytes */{size}"))
                 raise Refused("The file isn't that long.", 416)
-            partial = last - first + 1 < size
-            if partial:
+            if part:  # also if it is all of the file, because Safari expects this answer to every range
                 headers.append(("Content-Range", f"bytes {first}-{last}/{size}"))
-            self.start_answer(206 if partial else 200, kind or "application/octet-stream", headers, RESULT_HEADERS)
+            self.start_answer(206 if part else 200, kind or "application/octet-stream", headers, RESULT_HEADERS)
             self.end_headers()
             file.seek(first)
             left = last - first + 1
@@ -952,18 +955,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def part_of(header, size):
-    """Return the first and the last byte that a Range header asks for. Without a usable one, that is everything.
+    """Return the first and the last byte that a Range header asks for, or None without a usable one.
 
     The first is after the last if the file isn't that long.
     """
     match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", header.strip())
-    if not match or not any(match.groups()):
-        return 0, size - 1
+    if not match or not any(match.groups()) or not size:
+        return None
     start, end = match.groups()
     if not start:  # the last so many bytes
         return (max(0, size - int(end)), size - 1) if int(end) else (size, size - 1)
     if end and int(end) < int(start):
-        return 0, size - 1
+        return None
     if int(start) >= size:
         return size, size - 1
     return int(start), min(int(end), size - 1) if end else size - 1
