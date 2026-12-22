@@ -1,8 +1,10 @@
 """Tests for the page of the web app, in a real browser. They need Playwright, and Chrome."""
 import os
+import re
 import unittest
+from unittest import mock
 
-from tests.webapp.test_server import PASSWORD, SCRIPTS, WebTest
+from tests.webapp.test_server import PASSWORD, SCRIPTS, WebTest, server
 
 try:
     from playwright.sync_api import Error, expect, sync_playwright
@@ -159,6 +161,19 @@ class ChooserTest(PageTest):
         chooser.get_by_role("button", name="Cancel").click()
         expect(files).to_have_text(["c.mp4", "b.mp4"])
 
+    def test_the_filter_finds_files_that_are_not_shown(self):
+        self.make({"a.mp4": "", "b.mp4": "", "c.mp4": ""})
+        self.enter("join_videos")
+        with mock.patch.object(server, "MOST_LISTED", 2):
+            self.button("Choose files").click()
+            chooser = self.page.get_by_role("dialog")
+            chooser.get_by_role("button", name=str(self.dir), exact=True).click()
+            expect(chooser.get_by_role("alert")).to_contain_text("Only the first 2 are shown")
+            chooser.get_by_label("Filter").fill("C.")
+            expect(chooser.get_by_text("c.mp4")).to_be_visible()
+            chooser.get_by_label("Filter").fill("")
+            expect(chooser.get_by_role("checkbox")).to_have_count(2)
+
     def test_choosing_a_folder(self):
         self.make({"photos/a.jpg": ""})
         self.enter("tidy_folder")
@@ -198,6 +213,36 @@ class RunTest(PageTest):
         expect(self.button("Apply these changes")).to_be_visible()
         self.page.locator("#field-replace").fill("c")
         expect(self.button("Apply these changes")).to_have_count(0)
+
+    def test_a_form_changed_during_the_preview_needs_a_new_one(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        held = []
+        self.page.route(re.compile("/api/jobs/"), held.append)  # so that the preview seems to be running still
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        self.status("Running")
+        self.page.locator("#field-replace").fill("c")
+        self.page.unroute(re.compile("/api/jobs/"))
+        for route in held:
+            route.continue_()
+        self.status("Finished")
+        expect(self.page.get_by_text("You changed the options")).to_be_visible()
+        expect(self.button("Apply these changes")).to_have_count(0)
+        self.button("Preview").click()
+        self.button("Apply these changes").click()
+        expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
+        self.assertEqual(self.names(), ["c.txt"])
+
+    def test_a_cancelled_choice_keeps_the_preview(self):
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        expect(self.button("Apply these changes")).to_be_visible()
+        self.button("Choose folder").click()
+        self.page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
+        expect(self.page.get_by_role("dialog")).to_be_hidden()
+        self.button("Apply these changes").click()
+        expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
 
     def test_mistakes_are_explained(self):
         self.enter("tidy_folder")

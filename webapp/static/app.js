@@ -198,7 +198,8 @@ function makeField(option) {
     box.placeholder = option.kind === "save" ? "Beside the original" : "";
     field.node = wrap(el("div", {className: "row"}, box, el("button", {type: "button", onclick: async () => {
       const chosen = await choose(option, box.value);
-      if (chosen) box.value = chosen[0];
+      if (!chosen) return; // cancelled, so nothing has changed
+      box.value = chosen[0];
       box.dispatchEvent(new Event("input", {bubbles: true}));
     }}, option.kind === "file" ? "Choose file" : "Choose folder")));
   } else {
