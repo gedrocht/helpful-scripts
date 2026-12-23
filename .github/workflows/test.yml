@@ -41,6 +41,7 @@ jobs:
           python-version: "3.x"
       - run: pip install -r requirements-dev.txt
       - run: ruff check --output-format=github . # shows each problem beside its line in the pull request
+      - run: actionlint # mistakes in these files, also in release.yml, which no pull request runs
       # Without GitHub's own mirror, which once took 13 minutes to send ffmpeg.
       - run: |
           sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt

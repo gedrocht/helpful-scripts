@@ -26,10 +26,11 @@ class AudioEffectsTest(AudioScriptTest):
             target = self.dir / f"{name}-{strength}.flac"
             result = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(self.source), "-filter_complex",
                                      f"[0:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
-                                     f"{EFFECTS[name](strength / 100)}[out]", "-map", "[out]", str(target)],
+                                     f"{EFFECTS[name](strength / 100) if name else 'anull'}[out]", "-map", "[out]", str(target)],
                                     stderr=subprocess.PIPE, timeout=60)
             return target, result.stderr.decode("utf-8", "replace")
         tries = [(name, strength) for name in EFFECTS for strength in (1, 50, 100)]
+        plain = run((None, 0))[0].read_bytes()
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             for (name, strength), (target, errors) in zip(tries, pool.map(run, tries)):
                 with self.subTest(name, strength=strength):
@@ -37,6 +38,7 @@ class AudioEffectsTest(AudioScriptTest):
                     faster = EFFECTS[name].speed(strength / 100) if EFFECTS[name].speed else 1
                     self.assertGreater(probe(target)["seconds"], 3 / faster - 0.1)
                     self.assertGreater(self.loudest(target), -30)  # still there
+                    self.assertNotEqual(target.read_bytes(), plain)
 
     def test_silence_stays_silent(self):
         ffmpeg("-f", "lavfi", "-i", "aevalsrc=0|0:s=44100:d=1", self.dir / "quiet.wav")

@@ -181,6 +181,25 @@ run(lambda: jobs.run_job(args))
         process.terminate.assert_called_once_with()
         log.write.assert_called_once_with(b"cleaned up")
 
+    def test_a_quiet_job_that_was_stopped_prints_its_output(self):
+        """So that cron mails what it was doing, for example when the computer shuts down."""
+        self.job("find_duplicates .\n")
+        script = self.dir / "run.py"
+        script.write_text(f"""import argparse, sys
+sys.path[:0] = [{str(ROOT)!r}, {str(ROOT / 'scripts/files')!r}]
+from toolkit import jobs
+def stopped(*_):
+    raise KeyboardInterrupt
+jobs.run_step = stopped
+try:
+    jobs.run_job(argparse.Namespace(name="n", quiet=True))
+except KeyboardInterrupt:
+    pass
+""")
+        result = subprocess.run([sys.executable, str(script)], env=self.environment, capture_output=True)
+        self.assertIn(b"--- 1 of 1: find_duplicates .", result.stdout, result.stderr)
+        self.assertIn(b"=== n: stopped", result.stdout)
+
     @needs_signals
     def test_a_killed_job_stops_its_script(self):
         def started():

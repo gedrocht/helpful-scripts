@@ -1,5 +1,6 @@
 """Tests for the helpful command: finding, explaining and starting scripts, and setting up."""
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -142,6 +143,26 @@ class SetupTest(CommandTest):
                 mock.patch.object(setup.importlib.util, "find_spec"), mock.patch.object(setup.shutil, "which"):
             setup.doctor(None)
         self.assertEqual(say.call_args[0][0], "Every script has what it needs.")
+
+    def test_doctor_names_each_thing_that_is_missing(self):
+        # What is missing, what is said about it, and how many things that makes.
+        for gone, line, count in (("ffmpeg", "MISSING  ffmpeg", 1), ("ffprobe", "MISSING  ffmpeg", 1),
+                                  ("PIL", "MISSING  Pillow", 1), ("numpy", "optional NumPy", 0),
+                                  ("gifsicle", "optional gifsicle", 0), ("helpful", "optional helpful", 0)):
+            with self.subTest(gone), mock.patch.object(setup, "say") as say, \
+                    mock.patch.object(setup.subprocess, "run") as run, \
+                    mock.patch.object(setup.importlib.util, "find_spec", side_effect=lambda name, gone=gone: name != gone or None), \
+                    mock.patch.object(setup.shutil, "which", side_effect=lambda name, gone=gone: name != gone or None):
+                run.return_value = mock.Mock(returncode=0, stdout=b"ffmpeg version 4.2.7-0ubuntu0.1 Copyright")
+                if count:
+                    with self.assertRaisesRegex(SystemExit, "^1 thing"):
+                        setup.doctor(None)
+                else:
+                    setup.doctor(None)
+                text = "\n".join(call[0][0] for call in say.call_args_list)
+                self.assertRegex(text, line)
+                self.assertEqual(len(re.findall("^(?:MISSING|optional)", text, re.M)), 1, text)
+                self.assertEqual("OK       ffmpeg 4.2.7-0ubuntu0.1" in text, not gone.startswith("ff"))
 
     def test_doctor_with_a_broken_ffmpeg(self):
         with mock.patch.object(setup.shutil, "which"), mock.patch.object(setup.subprocess, "run", side_effect=OSError):

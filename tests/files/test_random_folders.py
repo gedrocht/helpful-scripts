@@ -3,6 +3,7 @@ import contextlib
 import io
 import os
 import random
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -14,9 +15,11 @@ from tests.helpers import can_make_symlinks
 
 import backup_folder
 import bulk_rename
+import compare_folders
 import find_duplicates
 import sort_photos
 import tidy_folder
+import verify_files
 
 # The weekly check on GitHub asks for more rounds.
 ROUNDS = int(os.environ.get("RANDOM_ROUNDS", "300"))
@@ -79,6 +82,32 @@ class RandomFolderTest(unittest.TestCase):
                     self.assertEqual(contents(folder), before, script.__name__)
                     if script is backup_folder:
                         self.check_backup(folder, backups)
+
+    def test_damage_is_always_noticed(self):
+        """compare_folders and verify_files find exactly the one file that was changed behind their back."""
+        for seed in range(ROUNDS):
+            rng = random.Random(seed)
+            with self.subTest(seed=seed), tempfile.TemporaryDirectory() as temp:
+                folder, copy = Path(temp, "work"), Path(temp, "copy")
+                folder.mkdir()
+                fill(folder, rng)
+                shutil.copytree(str(folder), str(copy), symlinks=True)
+                self.assertEqual({what for what, _, _ in compare_folders.compare(folder, copy)} - {"same"}, set())
+                files = sorted(path for path in folder.rglob("*") if path.is_file() and not path.is_symlink())
+                if not files:
+                    continue
+                noted, _ = verify_files.compare(folder, {}, self.fail)
+
+                victim = rng.choice(files)
+                info, data = victim.stat(), bytearray(victim.read_bytes())
+                data[rng.randrange(len(data))] ^= 1 << rng.randrange(8)
+                victim.write_bytes(data)
+                os.utime(victim, ns=(info.st_atime_ns, info.st_mtime_ns))
+                inside = victim.relative_to(folder)
+                found = [path for what, path, _ in compare_folders.compare(folder, copy) if what != "same"]
+                self.assertEqual(found, [str(inside)])
+                _, groups = verify_files.compare(folder, noted, self.fail)
+                self.assertEqual((groups["damaged"], groups["changed"], groups["new"]), ([inside.as_posix()], [], []))
 
     def check_backup(self, folder, backups):
         [target] = backups.iterdir()

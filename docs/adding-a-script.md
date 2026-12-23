@@ -41,4 +41,4 @@ When you change a script, change its page too.
 python3 -m unittest discover
 ```
 
-The video tests are skipped if ffmpeg isn't installed. [Testing](testing.md) says where new tests go and what GitHub checks.
+The video tests are skipped if ffmpeg isn't installed. A script that saves files also needs a line in `EXAMPLES` in `tests/test_promises.py`, which tries it with odd names, damaged files and existing results. [Testing](testing.md) says where new tests go and what GitHub checks.

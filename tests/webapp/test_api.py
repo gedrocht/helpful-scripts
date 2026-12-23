@@ -82,7 +82,9 @@ class TokenTest(WebTest):
     def test_a_damaged_file_is_explained(self):
         for text in ("{", "[]", '{"a": {"hash": 1, "read_only": true}}', '{"a": {"hash": "x"}}',
                      f'{{"a": {{"hash": "{"é" * 64}", "read_only": true, "created": 1}}}}',
-                     f'{{"a": {{"hash": "{"0" * 64}", "read_only": true, "created": "today"}}}}'):
+                     f'{{"a": {{"hash": "{"0" * 64}", "read_only": true, "created": "today"}}}}',
+                     f'{{"a": {{"hash": "{"0" * 64}", "read_only": 1, "created": 1}}}}',
+                     f'{{"a": {{"hash": "{"0" * 64}", "read_only": true, "created": -1}}}}'):
             self.tokens.path.write_text(text)
             status, answer, _ = self.bearer("hs_x", "GET", "/runs")
             self.assertEqual(status, 500)
