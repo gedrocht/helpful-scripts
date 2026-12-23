@@ -127,6 +127,7 @@ class FormTest(PageTest):
         shown = self.page.locator("nav section a:visible")
         self.assertIn("Video to GIF", shown.all_text_contents())
         self.assertLess(shown.count(), len(SCRIPTS))
+        expect(self.page.locator("nav").get_by_role("heading", name="System")).to_be_hidden()  # nothing there fits
 
     def test_fits_a_phone(self):
         self.enter()
@@ -153,6 +154,9 @@ class ChooserTest(PageTest):
         expect(chooser.get_by_role("checkbox")).to_have_count(4)
         chooser.get_by_label("Filter").fill(".MP4")
         expect(chooser.get_by_role("checkbox")).to_have_count(3)
+        chooser.get_by_role("button", name="Select all 3").click()
+        chooser.get_by_role("button", name="Select none").click()
+        expect(chooser.get_by_role("checkbox", checked=True)).to_have_count(0)
         chooser.get_by_role("button", name="Select all 3").click()
         chooser.get_by_role("button", name="Add 3 files").click()
         files = self.page.locator(".files li > span")
@@ -237,6 +241,25 @@ class RunTest(PageTest):
         self.button("Apply these changes").click()
         expect(self.page.locator("pre.output")).to_contain_text("1 file(s) renamed")
         self.assertEqual(self.names(), ["c.txt"])
+
+    def test_a_refused_preview_does_not_bring_back_the_old_one(self):
+        """What a preview shows must be what applying it does, also if the next preview couldn't start."""
+        self.make({"a.txt": "1"})
+        self.enter("bulk_rename")
+        held = []
+        self.page.route(re.compile("/api/v1/runs/"), held.append)  # so that the preview seems to be running still
+        self.preview(folder=str(self.dir), find="a", replace="b")
+        self.status("Running")
+        self.page.locator("#field-replace").fill("c")
+        with mock.patch.object(server, "MOST_RUNNING", 0):
+            self.button("Preview").click()
+            expect(self.page.get_by_text("running already")).to_be_visible()
+        for route in held:
+            route.continue_()
+        self.page.unroute(re.compile("/api/v1/runs/"))
+        self.status("Finished")
+        expect(self.page.get_by_text("You changed the options")).to_be_visible()
+        expect(self.button("Apply these changes")).to_have_count(0)
 
     def test_a_cancelled_choice_keeps_the_preview(self):
         self.make({"a.txt": "1"})
@@ -412,6 +435,10 @@ class RunTest(PageTest):
         self.page.locator("#field-regex").check()
         self.preview(folder=str(self.dir), find="(a+)+$", replace="b")  # takes practically forever
         self.status("Running")
+        away = {"stop": 0}
+        self.page.route("**/stop", lambda route: self.fail_once(away, "stop", route))
+        self.button("Stop").click()
+        expect(self.page.get_by_text("doesn't answer")).to_be_visible()
         self.button("Stop").click()
         self.status("Stopped")
 

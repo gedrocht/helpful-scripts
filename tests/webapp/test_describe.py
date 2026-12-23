@@ -47,6 +47,8 @@ class DescribeTest(unittest.TestCase):
             "prune_backups.folder", "tidy_folder.folder", "sort_photos.source", "sort_photos.destination",
             "find_space.folder", "check_videos.paths", "compare_folders.first",
             "compare_folders.second", "verify_files.folder"})
+        # One of these is a file or a folder to look at, and the others are folders that don't have to exist yet.
+        self.assertEqual(self.kinds("any"), {"check_videos.paths"})
         with_output = {name for name, script in self.scripts.items()
                        if any(option["name"] == "output" for option in script["options"])}
         self.assertEqual(self.kinds("save"), {f"{name}.output" for name in with_output})
@@ -65,6 +67,9 @@ class DescribeTest(unittest.TestCase):
         self.assertTrue(self.option("find_space", "folder")["required"])  # its default is the whole disk
         every, parts = self.option("split_audio", "every"), self.option("split_audio", "parts")
         self.assertEqual((every["group"], every["group_required"]), (parts["group"], True))
+        self.assertIsNotNone(every["group"])
+        output = self.option("split_audio", "output")
+        self.assertEqual((output["group"], output["group_required"], output["default"]), (None, False, None))
 
     def test_previews_can_be_recognized(self):
         for name, script in self.scripts.items():

@@ -26,6 +26,11 @@ only in the second  s/only
 1 the same, 3 different, 1 only in one, 1 only in two.
 """)
 
+    def test_big_files_are_read_to_the_end(self):
+        start = "x" * (1 << 20)  # as much as it reads at a time
+        self.make({"one/a": start + "1", "two/a": start + "2", "one/b": start + "1", "two/b": start + "1"})
+        self.assertIn("different           a  (same size, different contents)\n1 the same, 1 different", self.compare(ok=False))
+
     def test_quick_trusts_size_and_date(self):
         self.make({"one/a": "1", "two/a": "2", "one/b": "1", "two/b": "2", "one/c": "3", "two/c": "3"})
         for name, when in (("one/a", 1000), ("two/a", 1001), ("one/b", 1000), ("two/b", 2000), ("one/c", 1), ("two/c", 9)):

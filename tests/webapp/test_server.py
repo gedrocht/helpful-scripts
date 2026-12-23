@@ -318,6 +318,8 @@ class RunTest(WebTest):
         self.assertEqual((job["status"], job["exit_code"], job["can_apply"]), ("done", 0, False))
         self.assertIn("1 set(s) of duplicates found.\n", job["output"])
         self.assertIn("find_duplicates.py", job["command"])
+        time.sleep(0.05)
+        self.assertEqual(self.good(f"/runs/{job['id']}")["seconds"], job["seconds"])  # the clock stops at the end
         self.assertEqual(self.good(f"/runs/{job['id']}?from={job['length'] - 7}")["output"], "found.\n")
         self.assertEqual([run["id"] for run in self.good("/runs")["runs"]], [job["id"]])
 

@@ -49,6 +49,10 @@ class LogsTest(unittest.TestCase):
                 mock.patch.object(logs, "understands_colors", return_value=False):
             self.assertNotIn("\x1b", self.log())
 
+    @unittest.skipIf(os.name == "nt", "Windows has to be asked")
+    def test_other_terminals_know_colors(self):
+        self.assertTrue(logs.understands_colors(self.stream))
+
     @unittest.skipUnless(os.name == "nt", "only Windows has to be asked")
     def test_asking_windows_about_colors(self):
         with tempfile.TemporaryFile() as file:  # which isn't a console
