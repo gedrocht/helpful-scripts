@@ -112,11 +112,8 @@ class PicturesTest(unittest.TestCase):
 
     def test_the_picture_of_the_effects_has_all_of_them(self):
         from PIL import Image
-        blank = Image.new("RGB", (320, 214))
-        names = ["the original", *self.pictures.EFFECTS]
         with Image.open(ROOT / "docs" / "pictures" / "effects.jpg") as made:
-            self.assertEqual(made.size, self.pictures.sheet([(name, blank) for name in names], 4, blank.size).size,
-                             "run website/pictures.py")
+            self.assertEqual(made.info["comment"].decode().split(), list(self.pictures.EFFECTS), "run website/pictures.py")
 
     def test_every_example_is_on_a_page(self):
         text = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "docs").rglob("*.md"))

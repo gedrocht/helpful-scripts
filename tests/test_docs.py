@@ -55,6 +55,14 @@ class DocsTest(unittest.TestCase):
             with self.subTest(page=page, script=name, option=option):
                 self.assertIn(option, options_of(paths[name]))
 
+    def test_examples_name_scripts_that_exist(self):
+        names = {path.stem for path in SCRIPTS} | {"job", "list", "find", "docs", "web", "doctor", "install", "help"}
+        for page in [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]:
+            for block in re.findall(r"^ *```sh\n(.*?)```", read(page), re.S | re.M):
+                for name in re.findall(r"\bhelpful(?:\.py)? ([a-z]\w*)", block):
+                    with self.subTest(page=page.name, name=name):
+                        self.assertIn(name, names)
+
     def test_every_page_has_a_script_and_is_linked(self):
         for page in (ROOT / "docs").glob("*/*.md"):
             with self.subTest(page.name):

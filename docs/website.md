@@ -31,7 +31,7 @@ A page for a script appears by itself once it is linked in `docs/README.md`. For
 
 Pictures go in `docs/pictures/`. There are two kinds:
 
-- **Examples of what scripts make**, such as all effects side by side. `python3 website/pictures.py` makes them by running the scripts on a landscape that it draws itself. Run it again after changing an effect, or what another script on these pictures does. It needs ffmpeg, NumPy and Pillow. A test fails if an effect is missing from the picture.
+- **Examples of what scripts make**, such as all effects side by side. `python3 website/pictures.py` makes them by running the scripts on a landscape that it draws itself. Run it again after changing an effect, or what another script on these pictures does. It needs ffmpeg, NumPy and Pillow 10.1 or newer, so it doesn't run with the Pillow of Ubuntu 20.04. A test fails if an effect is missing from the picture.
 - **Screenshots of the web app**, `web-app.png` and `web-app-result.png`. Replace them when its look changes. Use only made-up files and names, because everyone can see them.
 
 ## How it gets online

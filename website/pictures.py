@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make the example pictures in docs/pictures/ by running the scripts on a drawn landscape. Needs ffmpeg and Pillow."""
+"""Make the example pictures in docs/pictures/ by running the scripts on a drawn landscape. Needs ffmpeg, NumPy and Pillow 10.1."""
 import argparse
 import array
 import math
@@ -10,7 +10,7 @@ import tempfile
 import wave
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, __version__
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
@@ -173,6 +173,8 @@ def main():
     parser.add_argument("-o", "--output", type=Path, default=ROOT / "docs" / "pictures",
                         help="folder for the pictures (default: docs/pictures)")
     args = parser.parse_args()
+    if tuple(map(int, __version__.split(".")[:2])) < (10, 1):  # older ones can't write with a font of their own
+        parser.error(f"this needs Pillow 10.1 or newer, and here is {__version__}")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
         sample = Path(folder, "landscape.png")
@@ -181,7 +183,10 @@ def main():
             work = Path(folder, make.__name__)  # a folder for each, because two of them make a file called "bars"
             work.mkdir()
             result = make(work, sample)
-            result.save(args.output / name, **({"quality": 82, "optimize": True} if name.endswith(".jpg") else {}))
+            options = {"quality": 82, "optimize": True} if name.endswith(".jpg") else {}
+            if make is effects:
+                options["comment"] = " ".join(EFFECTS)  # so that a test can tell what is in the picture
+            result.save(args.output / name, **options)
             print(f"{args.output / name} ({result.width}x{result.height})")
 
 

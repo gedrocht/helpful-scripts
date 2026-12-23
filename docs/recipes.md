@@ -2,7 +2,7 @@
 
 Most things take one script. This page has the ones that take several, or where it isn't obvious which script does it.
 
-The commands use the short form, `helpful NAME`, which works after [installing the command](command.md#use-it-from-any-folder). Without it, type `python3 helpful.py NAME` in the folder of the scripts. In [the web app](web-app.md), pick the script with the same name.
+The commands use the short form, `helpful NAME`, which works after [installing the command](command.md#use-it-from-any-folder). Without it, type `python3 helpful.py NAME` in the folder of the scripts. In [the web app](web-app.md), pick the script with the same name. On Windows, `*` in a name [only works in a job](command.md#good-to-know).
 
 Every script saves a new file beside the original, and the next step uses that file. When you are happy with the last one, delete those in between.
 
