@@ -64,6 +64,13 @@ EXAMPLES = {
     },
 }
 
+# Scripts that save in another way with some options, which has to keep the same promises.
+OTHER_WAYS = {
+    "add_captions --switchable": ("mp4", "--text", "Hello", "--switchable"),
+    "trim_video --remove": ("mp4", "--remove", "0.5-1"),
+    "video_effects --try-at": ("mp4", "sepia", "--try-at", "1"),
+}
+
 JOIN = ("join_audio", "join_videos", "animate_images")  # they need at least two files
 # Everything here means something to a shell, to ffmpeg's filters, or to a format string.
 AWKWARD = "é 100%d it's [1],;="
@@ -109,18 +116,21 @@ class PromisesTest(ScriptTest):
                 self.skipTest("Pillow or NumPy is not installed")
         samples()  # now, so that it isn't made several times at once
 
-        def attempt(script):
-            kind, *needs = EXAMPLES[category][script]
+        ways = {**EXAMPLES[category], **(OTHER_WAYS if category == "video" else {})}
+
+        def attempt(way):
+            script = way.split()[0]
+            kind, *needs = ways[way]
             own = copy.copy(self)  # the same test, but in another folder
-            own.category, own.dir = category, self.dir / script
+            own.category, own.dir = category, self.dir / way.replace(" ", "")
             own.dir.mkdir()
             name = f"{AWKWARD}.{kind}"
             (own.dir / name).write_bytes(samples()[kind])
             check(own, f"{script}.py", [*needs, "--overwrite", *[name] * (2 if script in JOIN else 1)], name)
 
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            for script, tried in {script: pool.submit(attempt, script) for script in EXAMPLES[category]}.items():
-                with self.subTest(script):
+            for way, tried in {way: pool.submit(attempt, way) for way in ways}.items():
+                with self.subTest(way):
                     tried.result()
 
     def contents(self):
