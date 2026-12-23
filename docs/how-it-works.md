@@ -12,7 +12,7 @@ This page is the map for anyone who wants to change the scripts, or is curious h
 | `tests/` | Tests that run the scripts and check the results. It has the same folders as `scripts/`. |
 | `webapp/` | [The web app](web-app.md), which runs the scripts from a browser, and [its API](api.md) |
 | `docs/` | This documentation, as text files. It has the same folders too. |
-| `website/` | The program that turns `docs/` into this website |
+| `website/` | The programs that turn `docs/` into this website, make its example pictures and the coverage badge, and pack a release |
 | `.github/` | The checks that GitHub runs on every change |
 
 ## How scripts share code
@@ -25,7 +25,7 @@ A script holds only what is special about its own job. Everything that several s
 | `video_common.py` | Starting ffmpeg, naming results, saving them safely | The video, audio, image and data scripts |
 | `effects_common.py` | The effects, each as a filter for ffmpeg | `video_effects.py` and `image_effects.py` |
 | `audio_common.py` | Finding the pauses in a recording | The audio scripts |
-| `image_common.py` | Reading the hidden details in pictures | The image scripts |
+| `image_common.py` | Reading the hidden details in pictures, and which way up they go | The image scripts, `draw_audio.py` and `make_slideshow.py` |
 | `pillow_common.py` | Opening and saving pictures with Pillow | The image scripts that change pictures |
 | `table_common.py` | Reading and writing CSV, TSV and JSON | The data scripts |
 

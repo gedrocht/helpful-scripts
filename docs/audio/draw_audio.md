@@ -27,6 +27,8 @@ The results are `talk-waveform.png` and `song-bars.mp4`. The videos have the sou
 | `bars` | Bars for low to high pitches, as a video |
 | `circle` | A figure that shows how left and right differ, as a video. Mono sound gives only a line. |
 
+![The five styles for the same tune, in orange. The last three are single moments of a video.](../pictures/sound.png)
+
 ## Good to know
 
 - For an upright video, use `--width 1080 --height 1920`.

@@ -29,10 +29,31 @@ trip.mov -&gt; Video/trip.mov
   </div>
   <img src="pictures/web-app.png" width="1160" height="720" loading="lazy" alt="The web app after a preview of Tidy folder. It lists five files with the folders they would go to, above a button that says Apply these changes.">
 </section>
+<section class="ways">
+  <div>
+    <h2>One command for all of them</h2>
+    <pre class="terminal"><b>helpful find black bars</b>
+<b>helpful remove_black_bars film.mp4</b></pre>
+    <p>It finds a script by what it does, and runs it from any folder. <a href="command.html">The helpful command</a></p>
+  </div>
+  <div>
+    <h2>Several in a row, every night</h2>
+    <pre>backup_folder ~/Documents /mnt/usb
+prune_backups /mnt/usb --apply</pre>
+    <p>A job is a list of scripts. If one fails, it stops there and tells you. <a href="jobs.html">Jobs</a></p>
+  </div>
+  <div>
+    <h2>From your own programs</h2>
+    <pre>POST /api/v1/scripts/video_to_gif/runs
+{"inputs": ["/home/you/talk.mp4"]}</pre>
+    <p>The web app has an API with Swagger and Postman files. <a href="api.html">The API</a></p>
+  </div>
+</section>
 <div class="overview"><article><h2 id="what-this-is">What this is</h2>{{overview}}</article>
 <aside>
   <h2>Where to go next</h2>
   <a href="getting-started.html"><b>Use the scripts</b>The manual: install them, run one, and put it on a schedule.</a>
+  <a href="recipes.html"><b>Get a bigger task done</b>Which scripts to combine for a clip, an episode or a backup.</a>
   <a href="troubleshooting.html"><b>Fix a problem</b>What each error message means and what to do.</a>
   <a href="how-it-works.html"><b>See how it works</b>The technical side: structure, reasons and a code reference.</a>
 </aside></div>

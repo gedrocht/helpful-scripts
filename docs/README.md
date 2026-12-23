@@ -7,6 +7,7 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 ## Using the scripts
 
 - [Getting started](getting-started.md): installing, running a script, and running one on a server or on a schedule
+- [Common tasks](recipes.md): which scripts to use for what, and how to combine them
 - [The helpful command](command.md): one command that finds and runs every script
 - [Jobs](jobs.md): running several scripts in order, by hand or on a schedule
 - [The web app](web-app.md): running the scripts from a browser, also from other computers on the network
@@ -62,7 +63,7 @@ New here? Read [What this is](overview.md), then [Getting started](getting-start
 | [remove_photo_info](images/remove_photo_info.md) | Remove hidden details, such as the location |
 | [sort_photos](images/sort_photos.md) | Sort photos into folders by date |
 | [image_effects](images/image_effects.md) | Change the look of pictures with effects |
-| [carve_images](images/carve_images.md) | Content-aware scaling |
+| [carve_images](images/carve_images.md) | Make pictures narrower or wider without squeezing what is in them |
 | [adjust_images](images/adjust_images.md) | Turn, crop, and change brightness and color |
 | [make_collage](images/make_collage.md) | Put several pictures into one |
 | [animate_images](images/animate_images.md) | Make an animated GIF or WebP from pictures |

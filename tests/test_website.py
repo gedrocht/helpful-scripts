@@ -9,13 +9,15 @@ from pathlib import Path
 from unittest import mock
 
 from tests.helpers import ROOT, SCRIPTS
+from tests.video.media import needs_ffmpeg
 
 # The website is built with a current Python. The scripts also run on 3.8.
 CAN_BUILD = sys.version_info >= (3, 10) and all(map(importlib.util.find_spec, ("markdown", "pygments")))
 
 
-def load_builder():
-    spec = importlib.util.spec_from_file_location("website_build", ROOT / "website" / "build.py")
+def load(name):
+    """Return one of the programs in website/ as a module."""
+    spec = importlib.util.spec_from_file_location(f"website_{name}", ROOT / "website" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -45,7 +47,7 @@ class WebsiteTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temp.cleanup)
         cls.site = Path(temp.name)
-        cls.builder = load_builder()
+        cls.builder = load("build")
         cls.builder.build(cls.site)
         cls.pages = {path: Page(path) for path in cls.site.rglob("*.html")}
 
@@ -98,6 +100,43 @@ class WebsiteTest(unittest.TestCase):
         with mock.patch.object(self.builder, "MANUAL", ["getting-started"]), \
                 tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "glossary"):
             self.builder.build(folder)
+
+
+@unittest.skipUnless(CAN_BUILD and importlib.util.find_spec("PIL"), "needs Python 3.10 and requirements-dev.txt")
+class PicturesTest(unittest.TestCase):
+    def setUp(self):
+        self.pictures = load("pictures")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+
+    def test_the_picture_of_the_effects_has_all_of_them(self):
+        from PIL import Image
+        blank = Image.new("RGB", (320, 214))
+        names = ["the original", *self.pictures.EFFECTS]
+        with Image.open(ROOT / "docs" / "pictures" / "effects.jpg") as made:
+            self.assertEqual(made.size, self.pictures.sheet([(name, blank) for name in names], 4, blank.size).size,
+                             "run website/pictures.py")
+
+    def test_every_example_is_on_a_page(self):
+        text = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "docs").rglob("*.md"))
+        for path in (ROOT / "docs" / "pictures").iterdir():
+            with self.subTest(path.name):
+                self.assertIn(f"pictures/{path.name}", text)
+        for name in self.pictures.SHEETS:
+            self.assertTrue((ROOT / "docs" / "pictures" / name).is_file(), name)
+
+    @needs_ffmpeg
+    def test_examples_are_made_by_the_scripts(self):
+        sample = self.dir / "sample.png"
+        self.pictures.landscape().save(sample)
+        with mock.patch.object(self.pictures, "EFFECTS", ["negative"]):
+            result = self.pictures.effects(self.dir, sample)
+        self.assertEqual(result.size, (4 * 336 - 16, 250))
+        sun = (230, 83)
+        before, after = result.getpixel(sun), result.getpixel((sun[0] + 336, sun[1]))
+        for old, new in zip(before, after):
+            self.assertAlmostEqual(255 - old, new, delta=12)
 
 
 if __name__ == "__main__":

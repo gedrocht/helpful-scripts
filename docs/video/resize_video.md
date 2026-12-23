@@ -29,6 +29,8 @@ The result is named after its size, such as `clip-1280x720.mp4`.
 | `crop` | Fills everything, and cuts off what sticks out |
 | `stretch` | Fills everything, and distorts the picture |
 
+![A wide picture made upright in the four ways: with black bars, with a blurred copy behind it, cropped, and stretched.](../pictures/shapes.jpg)
+
 ## Good to know
 
 - With only `--shape`, the result is as big as fits into the original, so nothing is enlarged.

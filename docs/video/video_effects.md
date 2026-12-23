@@ -20,6 +20,10 @@ The first one saves a single picture, `clip-cartoon.jpg`, so that you can see wh
 
 ## Effects
 
+[![The same landscape with each of the 35 effects, and the name of the effect below it.](../pictures/effects.jpg)](../pictures/effects.jpg)
+
+All of them are at the usual strength of 50. Open the picture to see it bigger.
+
 | Effect | What it looks like |
 | --- | --- |
 | `posterize` | Only a few shades of each color, like a printed poster |

@@ -93,7 +93,7 @@ figcaption{margin-top:16px;padding:0 14px;color:var(--soft);font-size:15px}
 .scripts{background:var(--raised);padding:64px max(24px,calc((100vw - 1240px)/2)) 72px}
 .scripts>h2,.overview h2{font-size:34px;letter-spacing:-.01em}.overview article h2:not(:first-child){font-size:25px}
 .scripts>h2{margin:0 0 30px}
-.groups{columns:3;column-gap:44px}.groups section{break-inside:avoid;margin-bottom:38px}
+.groups{columns:3;column-gap:44px}.groups section{margin-bottom:38px}.groups h3,.groups p{break-after:avoid}.groups li{break-inside:avoid}
 .groups h3{font-size:22px;margin:0;color:var(--second)}.groups p{margin:4px 0 8px;color:var(--soft);font-size:16px}
 .groups ul{list-style:none;padding:0;margin:0}.groups li{margin:0;border-top:1px solid var(--line)}
 .groups a{display:block;padding:11px 0;color:var(--ink);text-decoration:none;line-height:1.35}
@@ -101,6 +101,8 @@ figcaption{margin-top:16px;padding:0 14px;color:var(--soft);font-size:15px}
 .groups a:hover b{color:var(--accent)}
 .browser{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:56px;align-items:center;max-width:1288px;margin:auto;padding:72px 24px 0}
 .browser h2{font-size:34px;letter-spacing:-.01em;margin:0 0 14px}.browser p{color:var(--soft);font-size:19px;line-height:1.5}.browser a{font-weight:650}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;max-width:1288px;margin:auto;padding:84px 24px 0}
+.ways>div{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:0}.ways h2{font-size:24px;margin:0 0 14px}.ways pre{margin:0;padding:18px 20px;font-size:14.5px;background:var(--deep);border:1px solid var(--line);border-radius:10px;box-shadow:none}.ways p{color:var(--soft);margin:14px 0 0}
 .overview{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:80px;max-width:1288px;margin:auto;padding:72px 24px 100px}
 aside{position:sticky;top:calc(var(--bar) + 24px);align-self:start}
 aside h2{font-size:22px!important;margin:8px 0 14px}
@@ -121,14 +123,14 @@ aside b{display:block;color:var(--accent);font-size:19px}aside a:hover b{text-de
   .contents a{color:var(--soft);text-decoration:none;display:block;padding:3px 0;line-height:1.35}.contents a:hover{color:var(--accent)}
 }
 @media(max-width:1000px){
-  .hero,.browser,.overview{grid-template-columns:minmax(0,1fr);gap:48px}.browser{gap:28px}.groups{columns:2}aside{position:static}
+  .hero,.browser,.overview{grid-template-columns:minmax(0,1fr);gap:48px}.browser{gap:28px}.ways{grid-template-columns:minmax(0,1fr);gap:40px}.groups{columns:2}aside{position:static}
 }
 @media(max-width:640px){
   :root{--bar:108px}
   header{flex-wrap:wrap;gap:0 14px;padding:4px 16px 8px;align-content:center}header nav{gap:14px;margin-left:auto}header nav a:last-child{display:none}
   .has-copy pre{padding:52px 18px 16px}
   .search{flex:1 0 100%}.groups{columns:1}
-  .hero{padding:36px 16px 52px}.scripts{padding:44px 16px 30px}.browser{padding:44px 16px 0}.overview{padding:48px 16px 70px}
+  .hero{padding:36px 16px 52px}.scripts{padding:44px 16px 30px}.browser,.ways{padding:44px 16px 0}.overview{padding:48px 16px 70px}
   .page main{padding:28px 16px 70px}.menu summary,.menu nav{padding-left:16px;padding-right:16px}
   .menu a{padding:9px 10px}.files,.folders{font-size:12px;gap:8px;padding:0 6px}.terminal{font-size:13px;padding:16px}
   /* Tables with options become a list, with the column names in front. */

@@ -17,16 +17,16 @@ CODE = "https://github.com/gedrocht/helpful-scripts/blob/main/"
 NAME = "Helpful scripts"
 
 # The pages that aren't about one script, in the order of the menu.
-MANUAL = ["getting-started", "command", "jobs", "web-app", "api", "troubleshooting", "glossary"]
+MANUAL = ["getting-started", "recipes", "command", "jobs", "web-app", "api", "troubleshooting", "glossary"]
 TECHNICAL = ["how-it-works", "video-common", "adding-a-script", "testing", "website"]
 # These two become the start page.
 START = ["README", "overview"]
 
 CATEGORIES = {
     "files": ("Files", "Sort, rename, compare and back up"),
-    "video": ("Video", "Convert, cut, join and check"),
-    "audio": ("Audio", "Clean up and split recordings"),
-    "images": ("Images", "Shrink, sort and protect photos"),
+    "video": ("Video", "Convert, cut, caption and add effects"),
+    "audio": ("Audio", "Clean up, cut, mix and draw sound"),
+    "images": ("Images", "Edit, combine, sort and protect photos"),
     "data": ("Data", "Convert, clean and sum up tables"),
     "system": ("System", "See what is wrong with a server"),
 }

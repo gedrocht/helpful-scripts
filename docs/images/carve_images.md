@@ -23,6 +23,10 @@ Give `--width`, `--height` or both.
 
 It looks for a path of pixels from top to bottom where the picture hardly changes, such as through sky, sand or a wall, and cuts it out. It does that again until the picture is narrow enough. To make a picture wider, it doubles such paths instead. People and things in between keep their shape.
 
+![A landscape made a third narrower. Carved, the house, the tree and the boat keep their shape, and the mountains get steps. Squeezed, everything is thinner. Cropped, a part of the house is missing.](../pictures/carving.jpg)
+
+The picture shows the limits too: the house, the tree and the boat are as before, but the slopes of the mountains have steps where paths were cut out.
+
 ## Good to know
 
 - It works best with calm backgrounds. If a picture is full everywhere, or has straight lines and faces that fill it, those get bent.

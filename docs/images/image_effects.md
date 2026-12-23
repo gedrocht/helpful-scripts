@@ -17,6 +17,12 @@ The result is `photo-cartoon.jpg`, beside the original.
 | `-o`, `--output` | [Output file or folder](../getting-started.md#options-that-the-video-scripts-share) | Beside the original |
 | `--overwrite` | Replaces an earlier result | Off |
 
+## Effects
+
+[![The same landscape with each of the 35 effects, and the name of the effect below it.](../pictures/effects.jpg)](../pictures/effects.jpg)
+
+All of them are at the usual strength of 50. [The list for videos](../video/video_effects.md#effects) describes each one.
+
 ## Good to know
 
 - To combine effects, use the result of one as the input of the next.

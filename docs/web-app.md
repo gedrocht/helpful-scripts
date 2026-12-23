@@ -34,7 +34,11 @@ Ctrl+C stops the web app and the scripts that it is running.
 3. Press the button. The output appears below it while the script runs.
 4. For a script that moves, renames or deletes files, read the preview. Then press "Apply these changes".
 
+![A finished run of Image effects. The new picture is shown under the output, with a link to save it.](pictures/web-app-result.png)
+
 If the script made pictures, videos or sound, they appear under the output. You can look at them, play them and save them right there. Other files get only a link to save them.
+
+For scripts with effects or styles, the list shows what each one does. [The page about the effects](video/video_effects.md#effects) has a picture of every one.
 
 "The same as a command" shows what to type in a terminal to do the same.
 
