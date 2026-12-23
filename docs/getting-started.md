@@ -36,6 +36,8 @@ If you installed the command, `helpful find_duplicates ~/Pictures` does the same
 
 On Windows, use `python` instead of `python3`. Every script lists its options with `--help`.
 
+[Common tasks](recipes.md) shows which scripts to use for what, and how to combine them.
+
 ## What the scripts do to your files
 
 - `bulk_rename.py`, `tidy_folder.py`, `sort_photos.py` and `prune_backups.py` only show what they would do. Add `--apply` to do it. There is no undo, so read the preview first.
@@ -46,14 +48,14 @@ On Windows, use `python` instead of `python3`. Every script lists its options wi
 
 ## Options that the video scripts share
 
-The audio scripts, `shrink_images.py`, `remove_photo_info.py`, `convert_table.py` and `clean_table.py` have them too. `split_audio.py` and `check_videos.py` are different, as their pages explain.
+So do all other scripts that save a new file: the audio scripts, the image scripts except `sort_photos.py`, and `convert_table.py` and `clean_table.py`. `split_audio.py` and `check_videos.py` are different, as their pages explain.
 
 | Option | What it does |
 | --- | --- |
 | `-o`, `--output` | The output file, or an existing folder to put it in. Without it, the result goes beside the original with a name such as `talk-compressed.mp4`. |
 | `--overwrite` | Replaces an earlier result. Without it, the script stops if the output file exists. |
 
-Most of them take several files at once, such as `*.mov`. If one fails, the others still run. With several files, `-o` has to be an existing folder.
+Most of them take several files at once, such as `*.mov`. If one fails, the others still run. With several files, `-o` has to be an existing folder, unless the script makes one result from all of them, such as `join_videos.py` or `make_collage.py`.
 
 Times can be seconds (`90`), minutes and seconds (`1:30`) or hours, minutes and seconds (`0:01:30.5`).
 

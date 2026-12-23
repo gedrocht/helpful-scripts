@@ -66,6 +66,22 @@ Run the `sudo apt install` command in the message. Outside Ubuntu, use `python3 
 
 The file is damaged, or is a type that Pillow doesn't know, such as an iPhone's HEIC.
 
+### "changes the timing, so the sound wouldn't fit the picture any more"
+
+`nightcore`, `slowed` and `backward` can't be used on a video. Save its sound with [extract_audio](video/extract_audio.md), and use the effect on that. To make a whole video faster or slower, use [change_speed](video/change_speed.md).
+
+### "--crossfade is too long for the shortest file"
+
+Every file has to be longer than the part in which it blends into the next one. Use a smaller number, or leave the short file out.
+
+### "16-bit grayscale pictures are not supported"
+
+Scanners and scientific cameras make these. Turn the picture into an ordinary one first: `ffmpeg -i scan.png -pix_fmt gray scan-8bit.png`.
+
+### "this moves; use scripts/video/video_effects.py"
+
+An animated GIF or WebP counts as a video. `video_effects.py` reads GIFs and saves an MP4, and [video_to_gif](video/video_to_gif.md) makes a GIF of that again.
+
 ## The web app
 
 ### Other computers can't open it
@@ -113,6 +129,14 @@ Wait for one to finish, or open one under "Recent runs" and press "Stop".
 If only the connection was gone, reload the page once it is back. Your scripts have kept running, and are listed under "Recent runs".
 
 If the web app itself was stopped, start it again. That also stopped the scripts it was running, and the list of recent runs starts empty.
+
+### A result has only a link to save it, or "is no longer there"
+
+Browsers can't show every type. [Good to know](web-app.md#good-to-know) says which ones. "is no longer there" means that the file was moved, renamed or deleted after the run. Run the script again to get it back.
+
+### "This access token isn't valid", "can only read" or "can't open results"
+
+A program used the API with a token that was removed or copied wrongly, or with one that was made with `--read-only`. [Make a new one](api.md#get-an-access-token). If the web app was started with `--password-file`, the command for the token needs the same option.
 
 ### "the folder of the scripts themselves can't be used"
 
@@ -180,6 +204,22 @@ The output type, or the kind of change, can't keep them. The original still has 
 
 The lines above it are ffmpeg's own explanation. A full disk and a damaged input are common causes.
 
+### "files can't hold" a codec
+
+Each file type takes only certain codecs. The message names those that fit, and so does [the table for convert_video](video/convert_video.md#codecs).
+
+### "this is mp4 with h264 already"
+
+There is nothing to convert. If the video doesn't play somewhere, the sound or the resolution may be the reason, so try [resize_video](video/resize_video.md) or [compress_video](video/compress_video.md). If it is too big, use `compress_video` too.
+
+### "there are no captions in ..."
+
+The file is empty, or isn't really a subtitle file. Open it in a text editor: an `.srt` file has a number, a line with two times such as `00:00:01,000 --> 00:00:04,000`, and then the text.
+
+### "there are no black bars" although you see some
+
+They may not be quite black. Raise `--darkness`, such as to 40. If a logo or subtitles are inside the bars, they count as picture and the bars stay.
+
 ## Tables
 
 ### "isn't valid CSV"
@@ -189,6 +229,14 @@ The message says in which line. Often a quote is never closed, or there is text 
 ### Everything ends up in one column
 
 The separator was recognized wrongly. Name it, such as `convert_table.py --input-separator semicolon`.
+
+### "can't read .xlsx"
+
+Open the file in Excel or LibreOffice, and save it as CSV.
+
+### "this JSON isn't a table"
+
+A table is a list of objects that have the same names in them, such as `[{"name": "Ann"}, {"name": "Bob"}]`. If the list is deeper inside the file, copy it out into a file of its own.
 
 ### "this file isn't UTF-8, so it was read as Windows text"
 

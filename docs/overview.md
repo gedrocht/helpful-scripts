@@ -2,13 +2,13 @@
 
 Helpful scripts is a collection of small programs for everyday computer chores: sorting a messy folder, making a video small enough to send, cleaning up a list of contacts, backing up a server, or finding out why a disk is full. Each program does one job. You start it by typing one line, and it tells you in plain words what it did.
 
-[One command](command.md) finds and runs them all. [Jobs](jobs.md) run several in a row, such as every night.
+[One command](command.md) finds and runs them all. [Jobs](jobs.md) run several in a row, such as every night. [Common tasks](recipes.md) shows what you can do by combining them.
 
 ## Who it is for
 
 Anyone who can open a terminal and type a command. You don't need to know how to program. The scripts were written for Ubuntu servers without a screen, where you can't open a video editor or a file manager. Most of them also work on Windows and Mac.
 
-If you would rather click than type, [the web app](web-app.md) runs the same scripts from a browser. One person has to start it with a command, and after that nobody needs a terminal.
+If you would rather click than type, [the web app](web-app.md) runs the same scripts from a browser. One person has to start it with a command, and after that nobody needs a terminal. If you write programs yourself, they can use [its API](api.md).
 
 ## What using one is like
 

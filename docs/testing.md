@@ -21,6 +21,8 @@ Tests mirror the scripts: `scripts/files/tidy_folder.py` is tested by `tests/fil
 | `tests/webapp/test_server.py` | The web app: signing in, the folders it may use, and running and stopping scripts |
 | `tests/webapp/test_api.py` | Access tokens, live output, counters, and that the description of the API is true |
 | `tests/webapp/test_page.py` | The web app's page in a real browser: every form, the file chooser, previews and phone size |
+| `tests/test_docs.py` | The documentation: every script has a page with all its options, the commands in the examples use scripts and options that exist, and links work |
+| `tests/test_website.py` | The website: every page is in the menu, links work, and the example pictures show every effect |
 | `tests/test_release.py` | The files of a release, the coverage badge, and the names of the required checks |
 | `tests/helpers.py`, `tests/video/media.py` | Code that tests share, such as `run_script` and the sample clips |
 

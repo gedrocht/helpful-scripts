@@ -20,6 +20,7 @@ python3 helpful.py install               # from now on, "helpful" works from any
 ```
 
 - [The helpful command](docs/command.md) explains the rest of what it can do.
+- [Common tasks](docs/recipes.md) shows which scripts to use for what, and how to combine them.
 - [Jobs](docs/jobs.md) run several scripts in order, by hand or every night: a backup, then deleting old backups, then checking the server.
 
 To run the scripts from a web browser instead, also from other computers on your network, see [The web app](docs/web-app.md). Your own programs can use [its API](docs/api.md), which comes with a Swagger page and a Postman collection.
@@ -97,11 +98,11 @@ These are in `scripts/images/`. Most need Pillow: `sudo apt install python3-pil`
 | [`shrink_images.py`](docs/images/shrink_images.md) | Makes pictures smaller, and converts JPEG, PNG and WebP | Only adds a copy |
 | [`remove_photo_info.py`](docs/images/remove_photo_info.md) | Removes hidden details such as the location, without touching the picture | Only adds a copy |
 | [`sort_photos.py`](docs/images/sort_photos.md) | Sorts photos into folders by the date they were taken | Only with `--apply` |
-| [`image_effects.py`](docs/images/image_effects.md) | Changes the look with the same 35 effects as for videos |
-| [`carve_images.py`](docs/images/carve_images.md) | Makes pictures narrower or wider without squeezing what is in them |
-| [`adjust_images.py`](docs/images/adjust_images.md) | Turns, crops and mirrors, and changes brightness, contrast and color |
-| [`make_collage.py`](docs/images/make_collage.md) | Puts several pictures into one |
-| [`animate_images.py`](docs/images/animate_images.md) | Turns pictures into an animated GIF or WebP |
+| [`image_effects.py`](docs/images/image_effects.md) | Changes the look with the same 35 effects as for videos | Only adds a copy |
+| [`carve_images.py`](docs/images/carve_images.md) | Makes pictures narrower or wider without squeezing what is in them | Only adds a copy |
+| [`adjust_images.py`](docs/images/adjust_images.md) | Turns, crops and mirrors, and changes brightness, contrast and color | Only adds a copy |
+| [`make_collage.py`](docs/images/make_collage.md) | Puts several pictures into one | Only adds a new file |
+| [`animate_images.py`](docs/images/animate_images.md) | Turns pictures into an animated GIF or WebP | Only adds a new file |
 
 `image_common.py` and `pillow_common.py` hold the code they share. They also use `video_common.py`, so keep the two folders together.
 

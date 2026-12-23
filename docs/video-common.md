@@ -49,7 +49,7 @@ A script that changes only the picture can leave most of this to `redraw`. It ta
 
 ## Effects
 
-`effects_common.py` holds one function for each effect. Its name is the name that people type, and the first line of its docstring is the description that they see. It gets the size of the picture and a strength from 0 to 1, and returns a filter graph for `redraw`. A new function with `@effect` above it appears in the script, the web app and the API by itself. Add it to the table in [video_effects](video/video_effects.md), and look at its result at strengths 1, 50 and 100: the tests only notice if it fails or changes nothing.
+`effects_common.py` holds one function for each effect. Its name is the name that people type, and the first line of its docstring is the description that they see. It gets the size of the picture and a strength from 0 to 1, and returns a filter graph for `redraw`. A new function with `@effect` above it appears in the script, the web app and the API by itself. Add it to the table in [video_effects](video/video_effects.md), run `python3 website/pictures.py` to add it to the picture there, and look at its result at strengths 1, 50 and 100: the tests only notice if it fails or changes nothing.
 
 ## Rules that keep files safe
 
